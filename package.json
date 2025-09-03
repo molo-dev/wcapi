@@ -1,0 +1,46 @@
+{
+	"name": "wacapi",
+	"version": "0.1.2",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/molo-dev/wacapi.git"
+	},
+	"type": "module",
+	"private": false,
+	"scripts": {
+		"build": "bunup",
+		"dev": "bunup --watch",
+		"lint": "biome check .",
+		"lint:fix": "biome check --write .",
+		"format": "biome format .",
+		"format:fix": "biome format --write .",
+		"tsc": "tsc --noEmit",
+		"test": "bun test",
+		"test:watch": "bun test --watch",
+		"test:coverage": "bun test --coverage",
+		"coverage:check": "bun run scripts/coverage-check.mjs",
+		"ci": "bun run lint && bun run tsc && bun run build && bun run coverage:check",
+		"release": "bumpp -r --commit --push --tag",
+		"prepare": "simple-git-hooks"
+	},
+	"prepublishOnly": "bun run build",
+	"devDependencies": {
+		"@biomejs/biome": "^2.2.2",
+		"@types/bun": "^1.2.21",
+		"bumpp": "^10.2.3",
+		"bunup": "^0.11.22",
+		"simple-git-hooks": "^2.13.1",
+		"typescript": "^5.9.2"
+	},
+	"simple-git-hooks": {
+		"pre-commit": "bun run lint:fix && git add ."
+	},
+	"workspaces": [
+		"packages/*"
+	],
+	"homepage": "https://github.com/bearnard/wacapi#readme",
+	"bugs": {
+		"url": "https://github.com/bearnard/wacapi/issues"
+	},
+	"license": "MIT"
+}

@@ -1,0 +1,39 @@
+{
+	"name": "wacapi",
+	"description": "TypeScript WhatsApp Business Cloud API client: messaging, media upload/download, webhook verification, retries, diagnostics.",
+	"version": "0.1.0",
+	"type": "module",
+	"files": [
+		"dist"
+	],
+	"module": "./dist/index.js",
+	"main": "./dist/index.cjs",
+	"types": "./dist/index.d.ts",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"import": {
+				"types": "./dist/index.d.ts",
+				"default": "./dist/index.js"
+			},
+			"require": {
+				"types": "./dist/index.d.cts",
+				"default": "./dist/index.cjs"
+			}
+		}
+	},
+	"peerDependencies": {
+		"typescript": ">=4.5.0"
+	},
+	"peerDependenciesMeta": {
+		"typescript": {
+			"optional": true
+		}
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/bearnard/wacapi.git"
+	},
+	"homepage": "https://github.com/bearnard/wacapi/tree/main/packages/wacapi#readme"
+}

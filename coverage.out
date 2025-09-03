@@ -1,0 +1,70 @@
+bun test v1.2.8 (adab0f64)
+
+packages/wacapi/test/guards-negative.test.ts:
+(pass) assertPhoneNumber throws on bad input [0.33ms]
+(pass) assertSendTextParams throws on bad object [0.16ms]
+(pass) validateOutboundTextPayload throws on malformed [0.13ms]
+(pass) validateOutboundMediaPayload throws on wrong type [0.11ms]
+(pass) validateOutboundMediaPayload throws on missing image id [0.05ms]
+
+packages/wacapi/test/transport-edge-cases.test.ts:
+(pass) network error retry then success [12.62ms]
+(pass) AbortError from fetch maps to TimeoutError [1.59ms]
+(pass) jitter backoff does not exceed computed expo cap [92.91ms]
+
+packages/wacapi/test/index.test.ts:
+(pass) client instantiation does not throw with minimal config [0.09ms]
+(pass) sendTextMessage throws validation error for bad phone [0.28ms]
+(pass) verifyWebhookChallenge success path [0.15ms]
+(pass) verifyWebhookChallenge failure path [0.04ms]
+(pass) webhook signature verification round trip [1.60ms]
+(pass) webhook signature negative case [0.74ms]
+(pass) webhook parser produces typed events (text + status) [0.56ms]
+(pass) retry on 429 then succeed (rate limit headers) [1.89ms]
+(pass) retry on 500 then succeed [193.30ms]
+(pass) timeout path produces TimeoutError then stops (maxAttempts=1) [51.37ms]
+(pass) sendImageByMediaId forms correct payload [1.56ms]
+(pass) sendDocumentByMediaId forms correct payload [1.01ms]
+
+packages/wacapi/test/media-module.test.ts:
+(pass) uploadMedia sends multipart form and returns id [2.47ms]
+(pass) downloadMedia happy path (meta then binary) [1.81ms]
+(pass) downloadMedia missing url triggers HTTPError [0.64ms]
+
+packages/wacapi/test/errors-and-guards.test.ts:
+(pass) HTTPError thrown for non-retryable 400 [0.69ms]
+(pass) RateLimitError parses numeric Retry-After seconds [0.69ms]
+(pass) RateLimitError parses HTTP date Retry-After [0.77ms]
+(pass) X-RateLimit-Reset epoch seconds converted to ms [0.77ms]
+(pass) type guard utilities recognize errors [0.28ms]
+
+packages/wacapi/test/webhook-negative.test.ts:
+(pass) assertValidWebhookSignature throws on bad signature [3.48ms]
+(pass) parseWebhookPayload returns [] for non-matching object [0.11ms]
+(pass) parseWebhookPayload unknown fallback when empty structure [0.14ms]
+
+packages/wacapi/test/webhook-dispatcher.test.ts:
+(pass) dispatcher delivers specific and wildcard handlers [1.28ms]
+(pass) once handler only fires once [0.57ms]
+(pass) off removes handler [0.32ms]
+(pass) clear removes all handlers [0.36ms]
+
+packages/wacapi/test/barrel-smoke.test.ts:
+(pass) barrel functional convenience exports callable [2.31ms]
+-------------------------------------------|---------|---------|-------------------
+File                                       | % Funcs | % Lines | Uncovered Line #s
+-------------------------------------------|---------|---------|-------------------
+All files                                  |   90.73 |   92.71 |
+ packages/wacapi/src/core/client.ts        |   96.77 |   98.45 | 472-475
+ packages/wacapi/src/errors/index.ts       |   91.67 |   97.87 | 
+ packages/wacapi/src/index.ts              |  100.00 |  100.00 | 
+ packages/wacapi/src/modules/index.ts      |  100.00 |  100.00 | 
+ packages/wacapi/src/types/guards.ts       |   66.67 |   85.94 | 60-62,74-76,83,130-131
+ packages/wacapi/src/webhook/dispatcher.ts |   80.00 |   89.19 | 80-83
+ packages/wacapi/src/webhook/verify.ts     |  100.00 |   77.54 | 211-214,218-229,231-244
+-------------------------------------------|---------|---------|-------------------
+
+ 36 pass
+ 0 fail
+ 70 expect() calls
+Ran 36 tests across 8 files. [421.00ms]
