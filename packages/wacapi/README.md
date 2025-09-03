@@ -136,8 +136,9 @@ validateOutboundTextPayload({ to: '+1...', body: '...' })
 | Webhook payload parser (text/image/document/status) | ✅ |
 | Inbound event dispatcher | ✅ |
 | Diagnostics helper (path error) | ✅ |
-| Extended message types (templates/interactive) | 🚧 planned |
-| More inbound event variants | 🚧 planned |
+| Interactive outbound (list + reply buttons) | ✅ |
+| Additional inbound events (location, interactive replies, reaction, contacts) | ✅ |
+| Template messages | 🚧 planned |
 
 ## Minimal API Surface (selected)
 
@@ -159,6 +160,87 @@ import {
 ```
 
 Everything is exported from the root; avoid deep `dist/` paths (unstable). Package is fully tree-shakeable (`"sideEffects": false`).
+
+## Interactive Messages (List & Reply Buttons)
+
+Outbound helpers for WhatsApp interactive list and reply buttons are included. Inbound interactive replies are parsed into strongly typed events.
+
+### Sending an Interactive List
+
+```ts
+import { sendInteractiveListMessage } from 'wacapi'
+
+await sendInteractiveListMessage({
+  to: '+15551234567',
+  bodyText: 'Choose an item:',
+  buttonText: 'Open',
+  sections: [
+    {
+      title: 'Section A',
+      rows: [
+        { id: 'opt_a1', title: 'Alpha' },
+        { id: 'opt_a2', title: 'Beta', description: 'Second option' },
+      ],
+    },
+  ],
+})
+```
+
+You must provide at least one section containing at least one row. Validation errors throw a `ValidationError` (code `VALIDATION`).
+
+### Sending Reply Buttons
+
+```ts
+import { sendInteractiveButtonsMessage } from 'wacapi'
+
+await sendInteractiveButtonsMessage({
+  to: '+15551234567',
+  bodyText: 'Continue?',
+  buttons: [
+    { id: 'yes', title: 'Yes' },
+    { id: 'no', title: 'No' },
+  ],
+})
+```
+
+Provide 1–3 buttons (WhatsApp platform limit). 0 or >3 triggers `ValidationError`.
+
+An alias `sendInteractiveReplyButtonsMessage` is also exported for backwards compatibility with earlier naming.
+
+### Inbound Interactive Reply Events
+
+When a user replies to an interactive list or button message, the parser produces discrete event types:
+
+```ts
+import { parseWebhookPayload } from 'wacapi'
+
+const events = parseWebhookPayload(body)
+for (const ev of events) {
+  switch (ev.type) {
+    case 'message:interactive:list_reply':
+      console.log('List reply id/title:', ev.listId, ev.title)
+      break
+    case 'message:interactive:button_reply':
+      console.log('Button reply id/title:', ev.buttonId, ev.title)
+      break
+  }
+}
+```
+
+Other newly supported inbound types include `message:location`, `message:reaction`, and `message:contacts`.
+
+### Direct Module Usage (Optional)
+
+Low-level methods are also available via `client.messages.sendInteractiveList(...)` and `client.messages.sendInteractiveButtons(...)` if you prefer object-oriented style.
+
+### Validation Summary
+
+| Type | Requirement | Limit |
+|------|-------------|-------|
+| List | ≥ 1 section, ≥ 1 row per section | Platform row totals apply (not enforced yet) |
+| Buttons | 1–3 buttons | 3 max |
+
+Future: template message support & richer validation (row count caps) are on the roadmap.
 
 ## Environment Variables (Typical)
 

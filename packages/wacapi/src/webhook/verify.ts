@@ -8,6 +8,16 @@
  *
  * Event Parsing:
  *  The WhatsApp Cloud API webhook shape (simplified):
+/**
+ * Webhook verification, signature utilities & basic event normalization.
+ *
+ * Provides:
+ *  - verifyWebhookChallenge
+ *  - compute/verify/assert signature helpers
+ *  - parseWebhookPayload -> normalized discriminated events
+ *
+ * Event Parsing:
+ *  The WhatsApp Cloud API webhook shape (simplified):
  *  {
  *    "object": "whatsapp_business_account",
  *    "entry": [{
@@ -151,6 +161,49 @@ export interface MessageDocumentEvent extends BaseWebhookEvent {
 	caption?: string
 }
 
+export interface MessageLocationEvent extends BaseWebhookEvent {
+	type: 'message:location'
+	messageId: string
+	from: string
+	latitude: number
+	longitude: number
+	name?: string
+	address?: string
+	url?: string
+}
+
+export interface MessageInteractiveListReplyEvent extends BaseWebhookEvent {
+	type: 'message:interactive:list_reply'
+	messageId: string
+	from: string
+	listReplyId: string
+	title: string
+	description?: string
+}
+
+export interface MessageInteractiveButtonReplyEvent extends BaseWebhookEvent {
+	type: 'message:interactive:button_reply'
+	messageId: string
+	from: string
+	buttonId: string
+	title: string
+}
+
+export interface MessageReactionEvent extends BaseWebhookEvent {
+	type: 'message:reaction'
+	messageId: string // id of the reaction message itself
+	from: string
+	reactionToMessageId: string
+	emoji: string // may be empty string if user removed reaction (spec nuance)
+}
+
+export interface MessageContactsEvent extends BaseWebhookEvent {
+	type: 'message:contacts'
+	messageId: string
+	from: string
+	contacts: unknown[] // keep raw; user can refine
+}
+
 export interface StatusEvent extends BaseWebhookEvent {
 	type: 'status'
 	messageId: string
@@ -167,6 +220,11 @@ export type WebhookEvent =
 	| MessageTextEvent
 	| MessageImageEvent
 	| MessageDocumentEvent
+	| MessageLocationEvent
+	| MessageInteractiveListReplyEvent
+	| MessageInteractiveButtonReplyEvent
+	| MessageReactionEvent
+	| MessageContactsEvent
 	| StatusEvent
 	| UnknownEvent
 
@@ -178,11 +236,30 @@ export type WebhookMessageEvent = WebhookEvent
 /**
  * Parse inbound webhook JSON (already parsed object) into normalized events.
  */
-export function parseWebhookPayload(payload: any): WebhookEvent[] {
-	if (!payload || payload.object !== 'whatsapp_business_account') return []
+export function parseWebhookPayload(payload: unknown): WebhookEvent[] {
+	if (
+		!payload ||
+		typeof payload !== 'object' ||
+		(payload as { object?: unknown }).object !== 'whatsapp_business_account'
+	)
+		return []
 
+	interface RawPayloadEntryChangeValue {
+		messages?: unknown
+		statuses?: unknown
+	}
+	interface RawPayloadEntryChange {
+		value?: RawPayloadEntryChangeValue
+	}
+	interface RawPayloadEntry {
+		changes?: RawPayloadEntryChange[]
+	}
+	interface RawPayloadShape {
+		entry?: RawPayloadEntry[]
+	}
+	const raw = payload as RawPayloadShape
 	const events: WebhookEvent[] = []
-	const entries = Array.isArray(payload.entry) ? payload.entry : []
+	const entries = Array.isArray(raw.entry) ? raw.entry : []
 	for (const entry of entries) {
 		const changes = Array.isArray(entry?.changes) ? entry.changes : []
 		for (const change of changes) {
@@ -217,7 +294,7 @@ export function parseWebhookPayload(payload: any): WebhookEvent[] {
 						}
 						break
 					case 'image':
-						if (m.image && m.image.id) {
+						if (m.image?.id) {
 							events.push({
 								...base,
 								type: 'message:image',
@@ -231,7 +308,7 @@ export function parseWebhookPayload(payload: any): WebhookEvent[] {
 						}
 						break
 					case 'document':
-						if (m.document && m.document.id) {
+						if (m.document?.id) {
 							events.push({
 								...base,
 								type: 'message:document',
@@ -240,6 +317,97 @@ export function parseWebhookPayload(payload: any): WebhookEvent[] {
 								mediaId: m.document.id,
 								filename: m.document.filename,
 								caption: m.document.caption,
+							})
+						} else {
+							events.push({ ...base, type: 'unknown' })
+						}
+						break
+					case 'location':
+						if (
+							m.location &&
+							typeof m.location.latitude === 'number' &&
+							typeof m.location.longitude === 'number'
+						) {
+							events.push({
+								...base,
+								type: 'message:location',
+								messageId: id,
+								from,
+								latitude: m.location.latitude,
+								longitude: m.location.longitude,
+								name: m.location.name,
+								address: m.location.address,
+								url: m.location.url,
+							})
+						} else {
+							events.push({ ...base, type: 'unknown' })
+						}
+						break
+					case 'interactive': {
+						const interactive = m.interactive
+						if (
+							interactive &&
+							interactive.type === 'list_reply' &&
+							interactive.list_reply
+						) {
+							const lr = interactive.list_reply
+							if (typeof lr.id === 'string' && typeof lr.title === 'string') {
+								events.push({
+									...base,
+									type: 'message:interactive:list_reply',
+									messageId: id,
+									from,
+									listReplyId: lr.id,
+									title: lr.title,
+									description: lr.description,
+								})
+								break
+							}
+						} else if (
+							interactive &&
+							interactive.type === 'button_reply' &&
+							interactive.button_reply
+						) {
+							const br = interactive.button_reply
+							if (typeof br.id === 'string' && typeof br.title === 'string') {
+								events.push({
+									...base,
+									type: 'message:interactive:button_reply',
+									messageId: id,
+									from,
+									buttonId: br.id,
+									title: br.title,
+								})
+								break
+							}
+						}
+						// Unknown interactive subtype
+						events.push({ ...base, type: 'unknown' })
+						break
+					}
+					case 'reaction':
+						if (m.reaction && typeof m.reaction.message_id === 'string') {
+							events.push({
+								...base,
+								type: 'message:reaction',
+								messageId: id,
+								from,
+								reactionToMessageId: m.reaction.message_id,
+								emoji:
+									typeof m.reaction.emoji === 'string' ? m.reaction.emoji : '',
+							})
+						} else {
+							events.push({ ...base, type: 'unknown' })
+						}
+						break
+					case 'contacts':
+						if (Array.isArray(m.contacts)) {
+							events.push({
+								...base,
+								type: 'message:contacts',
+								messageId: id,
+								from,
+								contacts: m.contacts,
 							})
 						} else {
 							events.push({ ...base, type: 'unknown' })

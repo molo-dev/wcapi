@@ -19,7 +19,7 @@ import type {
 	UploadMediaParams,
 	WhatsAppClient,
 } from '../core/client.js'
-import { HTTPError } from '../errors/index.js'
+import { HTTPError, ValidationError } from '../errors/index.js'
 import {
 	assertPhoneNumber,
 	validateOutboundMediaPayload,
@@ -115,6 +115,106 @@ export class MessagesModule {
 			payload,
 		)
 	}
+
+	////////////////////////////////////////////
+	// Interactive Messages (list & buttons)
+	////////////////////////////////////////////
+
+	async sendInteractiveList(
+		params: SendInteractiveListParams,
+	): Promise<unknown> {
+		assertPhoneNumber(params.to, 'to')
+		const payload = {
+			messaging_product: 'whatsapp',
+			to: params.to,
+			type: 'interactive',
+			interactive: {
+				type: 'list',
+				header: params.headerText
+					? { type: 'text' as const, text: params.headerText }
+					: undefined,
+				body: { text: params.bodyText },
+				footer: params.footerText ? { text: params.footerText } : undefined,
+				action: {
+					button: params.buttonText,
+					sections: params.sections.map((s) => ({
+						title: s.title,
+						rows: s.rows.map((r) => ({
+							id: r.id,
+							title: r.title,
+							description: r.description,
+						})),
+					})),
+				},
+			},
+		} as const
+		// rudimentary validation
+		if (!payload.interactive.action.sections.length) {
+			throw new ValidationError(
+				'Interactive list requires at least one section',
+			)
+		}
+		return this.client.postJson(
+			`${basePhonePath(this.client)}/messages`,
+			payload,
+		)
+	}
+
+	async sendInteractiveButtons(
+		params: SendInteractiveButtonsParams,
+	): Promise<unknown> {
+		assertPhoneNumber(params.to, 'to')
+		if (params.buttons.length === 0) {
+			throw new ValidationError('At least one button required')
+		}
+		if (params.buttons.length > 3) {
+			throw new ValidationError('WhatsApp allows up to 3 buttons')
+		}
+		const payload = {
+			messaging_product: 'whatsapp',
+			to: params.to,
+			type: 'interactive',
+			interactive: {
+				type: 'button',
+				header: params.headerText
+					? { type: 'text' as const, text: params.headerText }
+					: undefined,
+				body: { text: params.bodyText },
+				footer: params.footerText ? { text: params.footerText } : undefined,
+				action: {
+					buttons: params.buttons.map((b) => ({
+						type: 'reply' as const,
+						reply: { id: b.id, title: b.title },
+					})),
+				},
+			},
+		} as const
+		return this.client.postJson(
+			`${basePhonePath(this.client)}/messages`,
+			payload,
+		)
+	}
+}
+
+// Types for interactive messages
+export interface SendInteractiveListParams {
+	to: string
+	bodyText: string
+	buttonText: string
+	sections: {
+		title?: string
+		rows: { id: string; title: string; description?: string }[]
+	}[]
+	headerText?: string
+	footerText?: string
+}
+
+export interface SendInteractiveButtonsParams {
+	to: string
+	bodyText: string
+	buttons: { id: string; title: string }[]
+	headerText?: string
+	footerText?: string
 }
 
 /**
@@ -150,7 +250,7 @@ export class MediaModule {
 		form.append('messaging_product', 'whatsapp')
 
 		return this.client.request('POST', `${basePhonePath(this.client)}/media`, {
-			body: form as any,
+			body: form,
 		}) as Promise<{ id: MediaId }>
 	}
 

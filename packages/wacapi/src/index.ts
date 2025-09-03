@@ -5,6 +5,7 @@
 export {
 	createClient,
 	getDefaultClient,
+	type MediaId,
 	type RequestHooksContext,
 	type RequestLifecycleHooks,
 	type RetryPolicy,
@@ -32,7 +33,12 @@ export {
 	ValidationError,
 	WebhookSignatureError,
 } from './errors/index.js'
-export { MediaModule, MessagesModule } from './modules/index.js'
+export {
+	MediaModule,
+	MessagesModule,
+	type SendInteractiveButtonsParams,
+	type SendInteractiveListParams,
+} from './modules/index.js'
 export {
 	assertPhoneNumber,
 	assertSendTextParams,
@@ -53,6 +59,11 @@ export {
 export {
 	assertValidWebhookSignature,
 	computeWebhookSignature,
+	type MessageContactsEvent,
+	type MessageInteractiveButtonReplyEvent,
+	type MessageInteractiveListReplyEvent,
+	type MessageLocationEvent,
+	type MessageReactionEvent,
 	parseWebhookPayload,
 	verifyWebhookChallenge,
 	verifyWebhookSignature,
@@ -67,10 +78,15 @@ export {
  */
 import {
 	getDefaultClient,
+	type MediaId,
 	type SendMediaByIdParams,
 	type UploadMediaParams,
 	type WhatsAppClient,
 } from './core/client.js'
+import type {
+	SendInteractiveButtonsParams,
+	SendInteractiveListParams,
+} from './modules/index.js'
 
 export async function sendImageMessage(
 	params: Omit<SendMediaByIdParams, 'type' | 'filename'>,
@@ -89,7 +105,7 @@ export async function sendDocumentMessage(
 export async function uploadMedia(
 	params: UploadMediaParams,
 	client: WhatsAppClient = getDefaultClient(),
-): Promise<{ id: unknown }> {
+): Promise<{ id: MediaId }> {
 	return client.uploadMedia(params)
 }
 
@@ -98,4 +114,54 @@ export async function downloadMedia(
 	client: WhatsAppClient = getDefaultClient(),
 ): Promise<Uint8Array> {
 	return client.downloadMedia(mediaId)
+}
+
+export async function sendInteractiveListMessage(
+	params:
+		| SendInteractiveListParams
+		| {
+				to: string
+				body?: string
+				bodyText?: string
+				buttonText: string
+				rows?: { id: string; title: string; description?: string }[]
+				sections?: SendInteractiveListParams['sections']
+				headerText?: string
+				footerText?: string
+		  },
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	const p = params as SendInteractiveListParams & {
+		body?: string
+		rows?: { id: string; title: string; description?: string }[]
+	}
+	const bodyText = p.bodyText ?? p.body ?? ''
+	const sections = p.sections
+		? p.sections
+		: p.rows?.length
+			? [{ title: undefined, rows: p.rows }]
+			: []
+	return client.messages.sendInteractiveList({
+		to: p.to,
+		bodyText,
+		buttonText: p.buttonText,
+		sections,
+		headerText: p.headerText,
+		footerText: p.footerText,
+	})
+}
+
+export async function sendInteractiveButtonsMessage(
+	params: SendInteractiveButtonsParams,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	return client.messages.sendInteractiveButtons(params)
+}
+
+// Backwards-compatible alias (older demo code referenced reply naming)
+export async function sendInteractiveReplyButtonsMessage(
+	params: SendInteractiveButtonsParams,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	return sendInteractiveButtonsMessage(params, client)
 }

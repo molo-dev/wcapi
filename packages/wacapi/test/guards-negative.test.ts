@@ -12,9 +12,12 @@ test('assertPhoneNumber throws on bad input', () => {
 })
 
 test('assertSendTextParams throws on bad object', () => {
-	expect(() =>
-		assertSendTextParams({ to: '+123', noBody: true } as any),
-	).toThrow(ValidationError)
+	// Force a structurally invalid object through type assertion without using any
+	const invalid = { to: '+123', noBody: true } as unknown as {
+		to: string
+		body: string
+	}
+	expect(() => assertSendTextParams(invalid)).toThrow(ValidationError)
 })
 
 test('validateOutboundTextPayload throws on malformed', () => {

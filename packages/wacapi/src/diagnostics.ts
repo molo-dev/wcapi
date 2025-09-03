@@ -9,9 +9,10 @@ export function diagnoseWhatsAppPathError(
 	phoneNumberId?: string,
 ): string | undefined {
 	if (!err || typeof err !== 'object') return
-	const anyErr = err as any
-	if (anyErr.code !== 'HTTP_ERROR') return
-	const graph = anyErr.graph as HTTPError['graph'] | undefined
+	// Narrow a possible HTTPError-like shape without using any
+	const maybe = err as Partial<HTTPError> & { code?: unknown }
+	if (maybe.code !== 'HTTP_ERROR') return
+	const graph = maybe.graph as HTTPError['graph'] | undefined
 	if (!graph || graph.code !== 2500) return
 	const msg = graph.message || ''
 	if (!/Unknown path components: \/\d+\/messages/.test(msg)) return

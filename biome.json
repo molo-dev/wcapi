@@ -12,7 +12,8 @@
 		"enabled": true,
 		"rules": {
 			"recommended": true
-		}
+		},
+		"includes": ["**/*.ts", "**/*.tsx", "!test-app/**"]
 	},
 	"formatter": {
 		"enabled": true,

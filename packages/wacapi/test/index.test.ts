@@ -2,13 +2,19 @@ import { expect, test } from 'bun:test'
 import {
 	computeWebhookSignature,
 	createClient,
+	MessagesModule,
 	parseWebhookPayload,
 	sendTextMessage,
 	setDefaultClient,
 	verifyWebhookChallenge,
 	verifyWebhookSignature,
 	type WebhookEvent,
-} from '../src'
+} from '../src/index.js'
+
+type FetchLike = (
+	input: RequestInfo | URL,
+	init?: RequestInit,
+) => Promise<Response>
 
 test('client instantiation does not throw with minimal config', () => {
 	const client = createClient({
@@ -105,13 +111,17 @@ test('webhook parser produces typed events (text + status)', () => {
 	const events = parseWebhookPayload(payload)
 	const types = events.map((e) => e.type).sort()
 	expect(types).toEqual(['message:text', 'status'])
-	const text = events.find((e) => e.type === 'message:text') as WebhookEvent
-	expect((text as any).body).toBe('Hello')
+	const isMessageTextEvent = (
+		e: WebhookEvent,
+	): e is Extract<WebhookEvent, { type: 'message:text' }> =>
+		e.type === 'message:text'
+	const textEvent = events.find(isMessageTextEvent)
+	expect(textEvent?.body).toBe('Hello')
 })
 
 test('retry on 429 then succeed (rate limit headers)', async () => {
 	let attempt = 0
-	const fetchImpl: typeof fetch = async (url, init) => {
+	const fetchImpl: FetchLike = async () => {
 		attempt++
 		if (attempt === 1) {
 			return new Response(JSON.stringify({ error: 'rate limited' }), {
@@ -128,7 +138,7 @@ test('retry on 429 then succeed (rate limit headers)', async () => {
 	const client = createClient({
 		accessToken: 'TEST_TOKEN',
 		phoneNumberId: '1234567890',
-		fetchImpl,
+		fetchImpl: fetchImpl as unknown as typeof fetch,
 		hooks: {
 			onRequestRetry: () => {
 				retriesObserved++
@@ -142,7 +152,7 @@ test('retry on 429 then succeed (rate limit headers)', async () => {
 
 test('retry on 500 then succeed', async () => {
 	let attempt = 0
-	const fetchImpl: typeof fetch = async () => {
+	const fetchImpl: FetchLike = async () => {
 		attempt++
 		if (attempt === 1) {
 			return new Response(JSON.stringify({ err: 'temporary' }), { status: 500 })
@@ -152,15 +162,14 @@ test('retry on 500 then succeed', async () => {
 	const client = createClient({
 		accessToken: 'TEST_TOKEN',
 		phoneNumberId: '1234567890',
-		fetchImpl,
+		fetchImpl: fetchImpl as unknown as typeof fetch,
 	})
 	const res = await client.sendText({ to: '+15551230001', body: 'Hi' })
 	expect(res).toHaveProperty('ok', true)
 })
 
 test('timeout path produces TimeoutError then stops (maxAttempts=1)', async () => {
-	// Abort-aware fetch stub: never resolves, but rejects with AbortError when signal aborts.
-	const fetchImpl: typeof fetch = (_url, init) =>
+	const fetchImpl: FetchLike = (_input, init) =>
 		new Promise<Response>((_resolve, reject) => {
 			const signal = init?.signal
 			if (signal) {
@@ -175,13 +184,12 @@ test('timeout path produces TimeoutError then stops (maxAttempts=1)', async () =
 					{ once: true },
 				)
 			}
-			// Never call resolve to simulate a hung request.
+			// Never resolve
 		})
-
 	const client = createClient({
 		accessToken: 'TEST_TOKEN',
 		phoneNumberId: '1234567890',
-		fetchImpl,
+		fetchImpl: fetchImpl as unknown as typeof fetch,
 		timeoutMs: 50,
 		retry: { maxAttempts: 1 },
 	})
@@ -191,12 +199,13 @@ test('timeout path produces TimeoutError then stops (maxAttempts=1)', async () =
 })
 
 test('sendImageByMediaId forms correct payload', async () => {
-	let captured: any
-	const fetchImpl: typeof fetch = async (url, init) => {
-		if (url.toString().includes('/messages')) {
+	let captured: Record<string, unknown> | undefined
+	const fetchImpl: FetchLike = async (input, init) => {
+		const url = input.toString()
+		if (url.includes('/messages')) {
 			expect(init?.method).toBe('POST')
 			expect(init?.headers).toHaveProperty('Content-Type', 'application/json')
-			captured = JSON.parse(init?.body as string)
+			captured = JSON.parse(init?.body as string) as Record<string, unknown>
 			return new Response(JSON.stringify({ ok: true }), { status: 200 })
 		}
 		return new Response(JSON.stringify({}), { status: 200 })
@@ -204,7 +213,7 @@ test('sendImageByMediaId forms correct payload', async () => {
 	const client = createClient({
 		accessToken: 'TEST_TOKEN',
 		phoneNumberId: '1234567890',
-		fetchImpl,
+		fetchImpl: fetchImpl as unknown as typeof fetch,
 	})
 	const res = await client.sendImageByMediaId({
 		to: '+15551230002',
@@ -213,16 +222,17 @@ test('sendImageByMediaId forms correct payload', async () => {
 	})
 	expect(res).toHaveProperty('ok', true)
 	expect(captured).toBeTruthy()
-	expect(captured.messaging_product).toBe('whatsapp')
-	expect(captured.type).toBe('image')
-	expect(captured.image).toEqual({ id: 'MEDIA123', caption: 'Cap' })
+	const imgPayload = captured as Record<string, unknown>
+	expect(imgPayload.messaging_product).toBe('whatsapp')
+	expect(imgPayload.type).toBe('image')
+	expect(imgPayload.image).toEqual({ id: 'MEDIA123', caption: 'Cap' })
 })
 
 test('sendDocumentByMediaId forms correct payload', async () => {
-	let captured: any
-	const fetchImpl: typeof fetch = async (url, init) => {
-		if (url.toString().includes('/messages')) {
-			captured = JSON.parse(init?.body as string)
+	let captured: Record<string, unknown> | undefined
+	const fetchImpl: FetchLike = async (input, init) => {
+		if (input.toString().includes('/messages')) {
+			captured = JSON.parse(init?.body as string) as Record<string, unknown>
 			return new Response(JSON.stringify({ ok: true }), { status: 200 })
 		}
 		return new Response(JSON.stringify({}), { status: 200 })
@@ -230,7 +240,7 @@ test('sendDocumentByMediaId forms correct payload', async () => {
 	const client = createClient({
 		accessToken: 'TEST_TOKEN',
 		phoneNumberId: '1234567890',
-		fetchImpl,
+		fetchImpl: fetchImpl as unknown as typeof fetch,
 	})
 	await client.sendDocumentByMediaId({
 		to: '+15551230003',
@@ -239,8 +249,9 @@ test('sendDocumentByMediaId forms correct payload', async () => {
 		caption: 'DocCap',
 	})
 	expect(captured).toBeTruthy()
-	expect(captured.type).toBe('document')
-	expect(captured.document).toEqual({
+	const docPayload = captured as Record<string, unknown>
+	expect(docPayload.type).toBe('document')
+	expect(docPayload.document).toEqual({
 		id: 'DOC123',
 		caption: 'DocCap',
 		filename: 'file.pdf',
@@ -249,9 +260,8 @@ test('sendDocumentByMediaId forms correct payload', async () => {
 
 test('message path does not duplicate version prefix', async () => {
 	let observedUrl: string | undefined
-	// Loosen type to any to sidestep Bun's extended fetch typing in test stub
-	const fetchImpl: any = async (url: any, init: any) => {
-		const u = url.toString()
+	const fetchImpl: FetchLike = async (input) => {
+		const u = input.toString()
 		if (u.includes('/messages')) {
 			observedUrl = u
 			return new Response(JSON.stringify({ ok: true }), { status: 200 })
@@ -261,12 +271,81 @@ test('message path does not duplicate version prefix', async () => {
 	const client = createClient({
 		accessToken: 'TEST_TOKEN',
 		phoneNumberId: '1234567890',
-		fetchImpl,
+		fetchImpl: fetchImpl as unknown as typeof fetch,
 	})
 	await client.sendText({ to: '+15551112222', body: 'Hello' })
 	expect(observedUrl).toBeDefined()
-	// Expect exactly one version segment
-	const occurrences = (observedUrl!.match(/\/v23\.0\//g) || []).length
+	const occurrences = (observedUrl?.match(/\/v23\.0\//g) || []).length
 	expect(occurrences).toBe(1)
 	expect(observedUrl).toMatch(/v23\.0\/1234567890\/messages$/)
+})
+
+test('interactive list payload basic smoke', async () => {
+	const fetchImpl: FetchLike = async () =>
+		new Response(JSON.stringify({ ok: true }), { status: 200 })
+	const client = createClient({
+		accessToken: 'TEST_TOKEN',
+		phoneNumberId: '1234567890',
+		fetchImpl: fetchImpl as unknown as typeof fetch,
+	})
+	const messages = new MessagesModule(client)
+	interface PostJsonCapable {
+		postJson: (url: string, payload: unknown) => Promise<unknown>
+	}
+	const sent: unknown[] = []
+	;(client as unknown as PostJsonCapable).postJson = async (
+		_url: string,
+		payload: unknown,
+	) => {
+		sent.push(payload)
+		return { ok: true }
+	}
+	await messages.sendInteractiveList({
+		to: '+15551234567',
+		bodyText: 'Pick an item',
+		buttonText: 'Open',
+		sections: [{ title: 'Section A', rows: [{ id: 'a1', title: 'Alpha' }] }],
+	})
+	expect(sent[0]).toMatchObject({
+		interactive: {
+			type: 'list',
+			action: { sections: [{ rows: [{ id: 'a1', title: 'Alpha' }] }] },
+		},
+	})
+})
+
+test('interactive buttons payload basic smoke', async () => {
+	const fetchImpl: FetchLike = async () =>
+		new Response(JSON.stringify({ ok: true }), { status: 200 })
+	const client = createClient({
+		accessToken: 'TEST_TOKEN',
+		phoneNumberId: '1234567890',
+		fetchImpl: fetchImpl as unknown as typeof fetch,
+	})
+	const messages = new MessagesModule(client)
+	interface PostJsonCapable {
+		postJson: (url: string, payload: unknown) => Promise<unknown>
+	}
+	const sent: unknown[] = []
+	;(client as unknown as PostJsonCapable).postJson = async (
+		_url: string,
+		payload: unknown,
+	) => {
+		sent.push(payload)
+		return { ok: true }
+	}
+	await messages.sendInteractiveButtons({
+		to: '+15551234567',
+		bodyText: 'Confirm?',
+		buttons: [
+			{ id: 'yes', title: 'Yes' },
+			{ id: 'no', title: 'No' },
+		],
+	})
+	expect(sent[0]).toMatchObject({
+		interactive: {
+			type: 'button',
+			action: { buttons: [{ reply: { id: 'yes' } }, { reply: { id: 'no' } }] },
+		},
+	})
 })

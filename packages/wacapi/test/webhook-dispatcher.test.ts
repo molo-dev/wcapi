@@ -28,10 +28,10 @@ test('dispatcher delivers specific and wildcard handlers', async () => {
 	const events = parseWebhookPayload(samplePayload)
 	const delivered: string[] = []
 	dispatcher.on('message:text', (e) => {
-		delivered.push('specific:' + e.type)
+		delivered.push(`specific:${e.type}`)
 	})
 	dispatcher.on('*', (e) => {
-		delivered.push('wild:' + e.type)
+		delivered.push(`wild:${e.type}`)
 	})
 	for (const ev of events) await dispatcher.emit(ev)
 	expect(delivered).toEqual(['specific:message:text', 'wild:message:text'])

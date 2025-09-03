@@ -41,18 +41,18 @@ export class HTTPError extends BaseWhatsAppError {
 	constructor(status: number, body: unknown, message = 'HTTP request failed') {
 		let enriched = `${message}: status ${status}`
 		let graph: HTTPError['graph'] | undefined
-		if (body && typeof body === 'object' && 'error' in (body as any)) {
-			const raw = (body as any).error
+		if (body && typeof body === 'object' && 'error' in body) {
+			const raw = (body as { error: unknown }).error
 			if (raw && typeof raw === 'object') {
+				const r = raw as Record<string, unknown>
 				graph = {
-					message: raw.message,
-					type: raw.type,
-					code: typeof raw.code === 'number' ? raw.code : undefined,
+					message: typeof r.message === 'string' ? r.message : undefined,
+					type: typeof r.type === 'string' ? r.type : undefined,
+					code: typeof r.code === 'number' ? r.code : undefined,
 					error_subcode:
-						typeof raw.error_subcode === 'number'
-							? raw.error_subcode
-							: undefined,
-					fbtrace_id: raw.fbtrace_id,
+						typeof r.error_subcode === 'number' ? r.error_subcode : undefined,
+					fbtrace_id:
+						typeof r.fbtrace_id === 'string' ? r.fbtrace_id : undefined,
 				}
 				const parts: string[] = []
 				if (graph.message) parts.push(graph.message)
@@ -100,26 +100,23 @@ export function isBaseWhatsAppError(err: unknown): err is BaseWhatsAppError {
 }
 
 export function isHTTPError(err: unknown): err is HTTPError {
-	return isBaseWhatsAppError(err) && (err as any).code === 'HTTP_ERROR'
+	return isBaseWhatsAppError(err) && err.code === 'HTTP_ERROR'
 }
 
 export function isRateLimitError(err: unknown): err is RateLimitError {
-	return isBaseWhatsAppError(err) && (err as any).code === 'RATE_LIMIT'
+	return isBaseWhatsAppError(err) && err.code === 'RATE_LIMIT'
 }
 
 export function isValidationError(err: unknown): err is ValidationError {
-	return isBaseWhatsAppError(err) && (err as any).code === 'VALIDATION'
+	return isBaseWhatsAppError(err) && err.code === 'VALIDATION'
 }
 
 export function isTimeoutError(err: unknown): err is TimeoutError {
-	return isBaseWhatsAppError(err) && (err as any).code === 'TIMEOUT'
+	return isBaseWhatsAppError(err) && err.code === 'TIMEOUT'
 }
 
 export function isWebhookSignatureError(
 	err: unknown,
 ): err is WebhookSignatureError {
-	return (
-		isBaseWhatsAppError(err) &&
-		(err as any).code === 'WEBHOOK_SIGNATURE_INVALID'
-	)
+	return isBaseWhatsAppError(err) && err.code === 'WEBHOOK_SIGNATURE_INVALID'
 }

@@ -6,13 +6,13 @@ import { createClient, TimeoutError } from '../src'
 test('network error retry then success', async () => {
 	let attempt = 0
 	const delays: number[] = []
-	const fetchImpl: any = async () => {
+	const fetchImpl: typeof fetch = (async () => {
 		attempt++
 		if (attempt === 1) {
 			throw new TypeError('network')
 		}
 		return new Response(JSON.stringify({ ok: true }), { status: 200 })
-	}
+	}) as unknown as typeof fetch
 	const client = createClient({
 		accessToken: 'TEST',
 		phoneNumberId: '1234567890',
@@ -20,7 +20,7 @@ test('network error retry then success', async () => {
 		retry: { maxAttempts: 3, baseDelayMs: 10, maxDelayMs: 50 },
 		hooks: {
 			onRequestRetry: (c) => {
-				delays.push((c as any).nextDelayMs)
+				delays.push(c.nextDelayMs)
 			},
 		},
 	})
@@ -35,11 +35,11 @@ test('network error retry then success', async () => {
 // Abort via external signal
 
 test('AbortError from fetch maps to TimeoutError', async () => {
-	const fetchImpl: any = async () => {
+	const fetchImpl: typeof fetch = (async () => {
 		return new Promise<Response>((_resolve, reject) => {
 			setTimeout(() => reject(new DOMException('Aborted', 'AbortError')), 0)
 		})
-	}
+	}) as unknown as typeof fetch
 	const client = createClient({
 		accessToken: 'TEST',
 		phoneNumberId: '1234567890',
@@ -56,13 +56,13 @@ test('AbortError from fetch maps to TimeoutError', async () => {
 test('jitter backoff does not exceed computed expo cap', async () => {
 	let attempt = 0
 	const observed: number[] = []
-	const fetchImpl: any = async () => {
+	const fetchImpl: typeof fetch = (async () => {
 		attempt++
 		if (attempt < 4) {
 			return new Response(JSON.stringify({}), { status: 500 })
 		}
 		return new Response(JSON.stringify({ ok: true }), { status: 200 })
-	}
+	}) as unknown as typeof fetch
 	const baseDelayMs = 20
 	const client = createClient({
 		accessToken: 'TEST',
@@ -70,7 +70,7 @@ test('jitter backoff does not exceed computed expo cap', async () => {
 		fetchImpl,
 		retry: { maxAttempts: 5, baseDelayMs, maxDelayMs: 200 },
 		hooks: {
-			onRequestRetry: (c) => observed.push((c as any).nextDelayMs),
+			onRequestRetry: (c) => observed.push(c.nextDelayMs),
 		},
 	})
 	const res = await client.sendText({ to: '+15551230002', body: 'yo' })

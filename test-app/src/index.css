@@ -1,0 +1,27 @@
+/* biome-ignore lint/suspicious/noUnknownAtRules: Tailwind CSS directives */
+@tailwind base;
+/* biome-ignore lint/suspicious/noUnknownAtRules: Tailwind CSS directives */
+@tailwind components;
+/* biome-ignore lint/suspicious/noUnknownAtRules: Tailwind CSS directives */
+@tailwind utilities;
+
+html,
+body,
+#root {
+	height: 100%;
+}
+body {
+	/* biome-ignore lint/suspicious/noUnknownAtRules: Tailwind apply directive */
+	@apply bg-slate-900 text-slate-100 font-sans antialiased;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+	width: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+	background: transparent;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+	/* biome-ignore lint/suspicious/noUnknownAtRules: Tailwind apply directive */
+	@apply bg-slate-700 rounded;
+}

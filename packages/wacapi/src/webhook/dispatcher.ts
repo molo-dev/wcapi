@@ -20,6 +20,11 @@ export type WebhookEventType =
 	| 'message:text'
 	| 'message:image'
 	| 'message:document'
+	| 'message:location'
+	| 'message:interactive:list_reply'
+	| 'message:interactive:button_reply'
+	| 'message:reaction'
+	| 'message:contacts'
 	| 'status'
 	| 'unknown'
 	| '*'
@@ -28,10 +33,7 @@ export type WebhookEventHandler<E extends WebhookEvent = WebhookEvent> = (
 	event: E,
 ) => void | Promise<void>
 
-interface HandlerEntry {
-	type: WebhookEventType
-	handler: WebhookEventHandler
-}
+// (Removed unused HandlerEntry interface)
 
 export class WebhookEventDispatcher {
 	private readonly handlers: Map<WebhookEventType, Set<WebhookEventHandler>> =
@@ -42,7 +44,7 @@ export class WebhookEventDispatcher {
 		handler: WebhookEventHandler<T>,
 	): this {
 		if (!this.handlers.has(type)) this.handlers.set(type, new Set())
-		this.handlers.get(type)!.add(handler as WebhookEventHandler)
+		this.handlers.get(type)?.add(handler as WebhookEventHandler)
 		return this
 	}
 

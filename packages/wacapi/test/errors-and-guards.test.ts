@@ -13,19 +13,26 @@ import {
 } from '../src'
 
 // Helper to make a minimal client with custom fetch
-// Bun augments fetch with additional methods; loosen typing locally to avoid needing full interface.
-function makeClient(fetchImpl: any, extra: any = {}) {
+type FetchLike = (
+	input: RequestInfo | URL,
+	init?: RequestInit,
+) => Promise<Response>
+
+function makeClient(
+	fetchImpl: FetchLike,
+	extra: Partial<Parameters<typeof createClient>[0]> = {},
+) {
 	return createClient({
 		accessToken: 'TEST',
 		phoneNumberId: '1234567890',
-		fetchImpl,
+		fetchImpl: fetchImpl as unknown as typeof fetch,
 		retry: { maxAttempts: 1 },
 		...extra,
 	})
 }
 
 test('HTTPError thrown for non-retryable 400', async () => {
-	const fetchImpl = async () =>
+	const fetchImpl: FetchLike = async () =>
 		new Response(JSON.stringify({ error: 'bad' }), { status: 400 })
 	const client = makeClient(fetchImpl)
 	await expect(client.request('GET', '/v23.0/anything')).rejects.toBeInstanceOf(
@@ -34,7 +41,7 @@ test('HTTPError thrown for non-retryable 400', async () => {
 })
 
 test('RateLimitError parses numeric Retry-After seconds', async () => {
-	const fetchImpl = async () =>
+	const fetchImpl: FetchLike = async () =>
 		new Response(JSON.stringify({}), {
 			status: 429,
 			headers: { 'Retry-After': '2' },
@@ -52,7 +59,7 @@ test('RateLimitError parses numeric Retry-After seconds', async () => {
 test('RateLimitError parses HTTP date Retry-After', async () => {
 	const targetDate = new Date(Date.now() + 5000)
 	const httpDate = targetDate.toUTCString()
-	const fetchImpl = async () =>
+	const fetchImpl: FetchLike = async () =>
 		new Response(JSON.stringify({}), {
 			status: 429,
 			headers: { 'Retry-After': httpDate },
@@ -70,7 +77,7 @@ test('RateLimitError parses HTTP date Retry-After', async () => {
 
 test('X-RateLimit-Reset epoch seconds converted to ms', async () => {
 	const resetSec = Math.floor(Date.now() / 1000) + 60
-	const fetchImpl = async () =>
+	const fetchImpl: FetchLike = async () =>
 		new Response(JSON.stringify({}), {
 			status: 429,
 			headers: { 'X-RateLimit-Reset': String(resetSec) },

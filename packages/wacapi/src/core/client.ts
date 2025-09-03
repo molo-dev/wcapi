@@ -52,14 +52,12 @@ function computeBackoff(
 // (Moved to ../errors)
 //////////////////////////
 import {
-	BaseWhatsAppError,
 	HTTPError,
 	RateLimitError,
 	TimeoutError,
 	ValidationError,
 } from '../errors/index.js'
 import { MediaModule, MessagesModule } from '../modules/index.js'
-import { validateOutboundTextPayload } from '../types/guards.js'
 
 //////////////////////////
 // Types
@@ -227,7 +225,7 @@ export class WhatsAppClient {
 		})
 	}
 
-	async request<T = any>(
+	async request<T = unknown>(
 		method: string,
 		path: string,
 		options: {
@@ -469,17 +467,6 @@ export class WhatsAppClient {
 	 */
 	async downloadMedia(mediaId: string): Promise<Uint8Array> {
 		return this.media.downloadMedia(mediaId)
-	}
-
-	//////////////////////////////
-	// Validation helpers
-	//////////////////////////////
-
-	private validatePhone(to: string): void {
-		// Basic E.164 style check (very light)
-		if (!/^\+?\d{6,15}$/.test(to)) {
-			throw new ValidationError(`Invalid phone number format: ${to}`)
-		}
 	}
 }
 

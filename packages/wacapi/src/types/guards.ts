@@ -35,7 +35,7 @@ export function assertPhoneNumber(
 ): asserts value is string {
 	if (!isPhoneNumber(value)) {
 		throw new ValidationError(
-			`Invalid phone number format for ${fieldName}: ${value as any}`,
+			`Invalid phone number format for ${fieldName}: ${String(value)}`,
 		)
 	}
 }
@@ -65,10 +65,22 @@ export function assertSendTextParams(v: unknown): asserts v is SendTextParams {
 export function isWebhookMessageEvent(v: unknown): v is WebhookEvent {
 	if (!v || typeof v !== 'object') return false
 	const o = v as Record<string, unknown>
-	return (
-		o.object === 'whatsapp_business_account' &&
-		typeof (o as any).type === 'string'
-	)
+	if (o.object !== 'whatsapp_business_account') return false
+	const t = (o as { type?: unknown }).type
+	if (typeof t !== 'string') return false
+	// Accept known discriminators (unknown also allowed to preserve forward compatibility)
+	return [
+		'message:text',
+		'message:image',
+		'message:document',
+		'message:location',
+		'message:interactive:list_reply',
+		'message:interactive:button_reply',
+		'message:reaction',
+		'message:contacts',
+		'status',
+		'unknown',
+	].includes(t)
 }
 
 /**
@@ -99,14 +111,21 @@ export function assertWebhookEvents(v: unknown): asserts v is WebhookEvent[] {
  * Outbound payload shape quick check (only for internal defensive use when building JSON).
  * This is intentionally narrow; further message types will introduce richer builders later.
  */
-export function validateOutboundTextPayload(payload: any): void {
+interface OutboundTextPayloadShape {
+	messaging_product: unknown
+	type: unknown
+	to: unknown
+	text?: { body?: unknown }
+}
+export function validateOutboundTextPayload(payload: unknown): void {
+	const p = payload as OutboundTextPayloadShape | null
 	if (
-		!payload ||
-		payload.messaging_product !== 'whatsapp' ||
-		payload.type !== 'text' ||
-		!isPhoneNumber(payload.to) ||
-		!payload.text ||
-		typeof payload.text.body !== 'string'
+		!p ||
+		p.messaging_product !== 'whatsapp' ||
+		p.type !== 'text' ||
+		!isPhoneNumber(p.to) ||
+		!p.text ||
+		typeof p.text.body !== 'string'
 	) {
 		throw new ValidationError('Malformed outbound text message payload')
 	}
@@ -116,28 +135,42 @@ export function validateOutboundTextPayload(payload: any): void {
  * Validate outbound media (image/document) payload.
  * Ensures minimal shape correctness before sending.
  */
-export function validateOutboundMediaPayload(payload: any): void {
+interface OutboundMediaImage {
+	id?: unknown
+}
+interface OutboundMediaDocument {
+	id?: unknown
+}
+interface OutboundMediaPayloadShape {
+	messaging_product: unknown
+	type: unknown
+	to: unknown
+	image?: OutboundMediaImage
+	document?: OutboundMediaDocument
+}
+export function validateOutboundMediaPayload(payload: unknown): void {
+	const p = payload as OutboundMediaPayloadShape | null
 	if (
-		!payload ||
-		payload.messaging_product !== 'whatsapp' ||
-		!isPhoneNumber(payload.to) ||
-		(payload.type !== 'image' && payload.type !== 'document')
+		!p ||
+		p.messaging_product !== 'whatsapp' ||
+		!isPhoneNumber(p.to) ||
+		(p.type !== 'image' && p.type !== 'document')
 	) {
 		throw new ValidationError('Malformed outbound media message payload')
 	}
-	if (payload.type === 'image') {
+	if (p.type === 'image') {
 		if (
-			!payload.image ||
-			typeof payload.image !== 'object' ||
-			typeof payload.image.id !== 'string'
+			!p.image ||
+			typeof p.image !== 'object' ||
+			typeof p.image.id !== 'string'
 		) {
 			throw new ValidationError('Malformed image message payload')
 		}
-	} else if (payload.type === 'document') {
+	} else if (p.type === 'document') {
 		if (
-			!payload.document ||
-			typeof payload.document !== 'object' ||
-			typeof payload.document.id !== 'string'
+			!p.document ||
+			typeof p.document !== 'object' ||
+			typeof p.document.id !== 'string'
 		) {
 			throw new ValidationError('Malformed document message payload')
 		}
