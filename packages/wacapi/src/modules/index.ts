@@ -194,6 +194,37 @@ export class MessagesModule {
 			payload,
 		)
 	}
+
+	////////////////////////////////////////////
+	// Typing Indicator
+	////////////////////////////////////////////
+
+	/**
+	 * Send a typing indicator (and optionally mark a message as read) referencing an inbound message id.
+	 * Ref: https://developers.facebook.com/docs/whatsapp/cloud-api/typing-indicators/
+	 *
+	 * WhatsApp will dismiss the indicator after the next reply or after ~25 seconds.
+	 */
+	async sendTypingIndicator(
+		params: SendTypingIndicatorParams,
+	): Promise<{ success: boolean } | unknown> {
+		if (!params.messageId) {
+			throw new ValidationError('messageId is required for typing indicator')
+		}
+		// Destination phone number (user) is inferred from message id context; API still expects the target phone number id path only.
+		const payload: Record<string, unknown> = {
+			messaging_product: 'whatsapp',
+			message_id: params.messageId,
+			typing_indicator: { type: params.type ?? 'text' },
+		}
+		if (params.markRead) {
+			payload.status = 'read'
+		}
+		return this.client.postJson(
+			`${basePhonePath(this.client)}/messages`,
+			payload,
+		)
+	}
 }
 
 // Types for interactive messages
@@ -215,6 +246,15 @@ export interface SendInteractiveButtonsParams {
 	buttons: { id: string; title: string }[]
 	headerText?: string
 	footerText?: string
+}
+
+export interface SendTypingIndicatorParams {
+	/** Inbound WhatsApp message id you are replying to. */
+	messageId: string
+	/** Currently only documented type is 'text', allow future-safe string. */
+	type?: string
+	/** Whether to also mark the referenced message as read. */
+	markRead?: boolean
 }
 
 /**

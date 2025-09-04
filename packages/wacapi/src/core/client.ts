@@ -444,6 +444,15 @@ export class WhatsAppClient {
 		return this.messages.sendDocumentByMediaId(params)
 	}
 
+	/**
+	 * Send a typing indicator referencing an inbound message. Optionally marks message read.
+	 */
+	async sendTypingIndicator(
+		params: import('../modules/index.js').SendTypingIndicatorParams,
+	): Promise<unknown> {
+		return this.messages.sendTypingIndicator(params)
+	}
+
 	// (sendMediaById logic moved into MessagesModule)
 
 	//////////////////////////////

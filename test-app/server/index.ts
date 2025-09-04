@@ -5,11 +5,15 @@ import express from 'express'
 import {
 	createClient,
 	parseWebhookPayload,
+	type SendInteractiveButtonsParams,
+	type SendInteractiveListParams,
+	type SendTypingIndicatorParams,
 	sendDocumentMessage,
 	sendImageMessage,
 	sendInteractiveListMessage,
 	sendInteractiveReplyButtonsMessage,
 	sendTextMessage,
+	sendTypingIndicator,
 	uploadMedia,
 	type WebhookEvent,
 } from 'wacapi'
@@ -123,9 +127,10 @@ app.get('/events', (req: Request, res: Response) => {
 })
 
 // Webhook endpoint (POST from WhatsApp)
-app.post('/api/whatsapp', (req: Request, res: Response) => {
+app.post('/api/whatsapp', async (req: Request, res: Response) => {
 	logDebug('webhook.post.received', { id: (req as any)._reqId })
 	// log the payload for debugging as 2 space json indented string
+
 	console.log(
 		'Received /api/whatsapp payload:',
 		JSON.stringify(req.body, null, 2),
@@ -133,6 +138,19 @@ app.post('/api/whatsapp', (req: Request, res: Response) => {
 	try {
 		const events = parseWebhookPayload(req.body)
 		for (const event of events) {
+			if (event.type === 'message:text') {
+				const message = event as WebhookEvent & { type: 'message:text' }
+				await sendTypingIndicator(
+					{ messageId: message.messageId, markRead: true },
+					client,
+				)
+				// async sleep(5 seconds) to simulate typing
+				await new Promise((resolve) => setTimeout(resolve, 5000))
+				await sendTextMessage(
+					{ to: message.from, body: `You said: ${message.body}` },
+					client,
+				)
+			}
 			eventBus.emit('webhook', { event, ts: Date.now() })
 		}
 		logDebug('webhook.post.emitted', {
@@ -284,10 +302,8 @@ app.post(
 			return res.status(400).json({ error: 'Missing to/body/buttons' })
 		}
 		try {
-			const result = await sendInteractiveReplyButtonsMessage(
-				{ to, body, buttons, footerText },
-				client,
-			)
+			const params = { to, bodyText: body, buttons, footerText }
+			const result = await sendInteractiveReplyButtonsMessage(params, client)
 			logDebug('send.interactive.buttons.success', {
 				id: (req as any)._reqId,
 				to,

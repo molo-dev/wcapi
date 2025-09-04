@@ -38,6 +38,7 @@ export {
 	MessagesModule,
 	type SendInteractiveButtonsParams,
 	type SendInteractiveListParams,
+	type SendTypingIndicatorParams,
 } from './modules/index.js'
 export {
 	assertPhoneNumber,
@@ -86,6 +87,7 @@ import {
 import type {
 	SendInteractiveButtonsParams,
 	SendInteractiveListParams,
+	SendTypingIndicatorParams,
 } from './modules/index.js'
 
 export async function sendImageMessage(
@@ -164,4 +166,11 @@ export async function sendInteractiveReplyButtonsMessage(
 	client: WhatsAppClient = getDefaultClient(),
 ): Promise<unknown> {
 	return sendInteractiveButtonsMessage(params, client)
+}
+
+export async function sendTypingIndicator(
+	params: SendTypingIndicatorParams,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	return client.sendTypingIndicator(params)
 }
