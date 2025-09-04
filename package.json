@@ -29,6 +29,7 @@
 		"@types/bun": "^1.2.21",
 		"bumpp": "^10.2.3",
 		"bunup": "^0.11.22",
+		"knip": "^5.63.1",
 		"simple-git-hooks": "^2.13.1",
 		"typescript": "^5.9.2"
 	},

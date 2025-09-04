@@ -228,6 +228,36 @@ test('sendImageByMediaId forms correct payload', async () => {
 	expect(imgPayload.image).toEqual({ id: 'MEDIA123', caption: 'Cap' })
 })
 
+test('sendImageByMediaId supports link alternative', async () => {
+	let captured: Record<string, unknown> | undefined
+	const fetchImpl: FetchLike = async (input, init) => {
+		if (input.toString().includes('/messages')) {
+			captured = JSON.parse(init?.body as string) as Record<string, unknown>
+			return new Response(JSON.stringify({ ok: true }), { status: 200 })
+		}
+		return new Response(JSON.stringify({}), { status: 200 })
+	}
+	const client = createClient({
+		accessToken: 'TEST_TOKEN',
+		phoneNumberId: '1234567890',
+		fetchImpl: fetchImpl as unknown as typeof fetch,
+	})
+	await client.sendImageByMediaId({
+		to: '+15551230002',
+		// pass link instead of id using extended param (mediaLink)
+		mediaId: undefined as any,
+		mediaLink: 'https://example.com/img.jpg' as any,
+		caption: 'Cap',
+	} as any)
+	expect(captured).toBeTruthy()
+	const imgPayload = captured as Record<string, unknown>
+	expect(imgPayload.type).toBe('image')
+	expect(imgPayload.image).toEqual({
+		link: 'https://example.com/img.jpg',
+		caption: 'Cap',
+	})
+})
+
 test('sendDocumentByMediaId forms correct payload', async () => {
 	let captured: Record<string, unknown> | undefined
 	const fetchImpl: FetchLike = async (input, init) => {
@@ -253,6 +283,37 @@ test('sendDocumentByMediaId forms correct payload', async () => {
 	expect(docPayload.type).toBe('document')
 	expect(docPayload.document).toEqual({
 		id: 'DOC123',
+		caption: 'DocCap',
+		filename: 'file.pdf',
+	})
+})
+
+test('sendDocumentByMediaId supports link alternative', async () => {
+	let captured: Record<string, unknown> | undefined
+	const fetchImpl: FetchLike = async (input, init) => {
+		if (input.toString().includes('/messages')) {
+			captured = JSON.parse(init?.body as string) as Record<string, unknown>
+			return new Response(JSON.stringify({ ok: true }), { status: 200 })
+		}
+		return new Response(JSON.stringify({}), { status: 200 })
+	}
+	const client = createClient({
+		accessToken: 'TEST_TOKEN',
+		phoneNumberId: '1234567890',
+		fetchImpl: fetchImpl as unknown as typeof fetch,
+	})
+	await client.sendDocumentByMediaId({
+		to: '+15551230003',
+		mediaId: undefined as any,
+		mediaLink: 'https://cdn.example.com/file.pdf' as any,
+		filename: 'file.pdf',
+		caption: 'DocCap',
+	} as any)
+	expect(captured).toBeTruthy()
+	const docPayload = captured as Record<string, unknown>
+	expect(docPayload.type).toBe('document')
+	expect(docPayload.document).toEqual({
+		link: 'https://cdn.example.com/file.pdf',
 		caption: 'DocCap',
 		filename: 'file.pdf',
 	})

@@ -159,15 +159,32 @@ await sendTextMessage({ to: '+15551234567', body: 'Hello again' })
 // audio by previously uploaded media id
 await sendAudioMessage({ to: '+15551234567', mediaId: 'MEDIA_AUDIO_ID' })
 
+// audio directly by HTTPS link (no prior upload) – provide exactly one of mediaId or mediaLink
+await sendAudioMessage({ to: '+15551234567', mediaLink: 'https://cdn.example.com/hello.m4a' })
+
 // reply context (responding to an inbound message)
 await sendTextMessage({ to: '+15551234567', body: 'Replying here', replyToMessageId: 'wamid.INBOUND123' })
+
+// mark an inbound message as read (read receipt)
+import { markMessageRead } from 'wacapi'
+await markMessageRead('wamid.INBOUND123')
+
+// send a template message (outbound template with variables)
+import { sendTemplateMessage } from 'wacapi'
+await sendTemplateMessage({
+  to: '+15551234567',
+  name: 'order_update',
+  language: 'en_US',
+  components: [ { type: 'body', parameters: [ { type: 'text', text: 'Alice' } ] } ]
+})
 
 // generic escape hatch (any supported outbound payload shape)
 await sendMessage({
   messaging_product: 'whatsapp',
   to: '+15551234567',
   type: 'video',
-  video: { id: 'MEDIA_VIDEO_ID', caption: 'Check this out' },
+  // send video by link (or { id: 'MEDIA_VIDEO_ID' })
+  video: { link: 'https://cdn.example.com/teaser.mp4', caption: 'Check this out' },
   context: { message_id: 'wamid.INBOUND123' },
 })
 ```
@@ -240,18 +257,17 @@ await client.sendText({
   body: 'Hi there',
 })
 
-// Upload & send an image
-const imageData = await fetch('https://example.com/photo.jpg').then(r => r.arrayBuffer())
-const { id: mediaId } = await client.uploadMedia({
-  data: imageData,
-  contentType: 'image/jpeg',
-  filename: 'photo.jpg',
-})
+// Send an image directly by link (no upload step)
 await client.sendImageByMediaId({
   to: '+15551234567',
-  mediaId,
+  mediaLink: 'https://example.com/photo.jpg',
   caption: 'Look at this',
 })
+
+// Or: upload then send by id (if you need caching or want to re-use media ID)
+const imageData = await fetch('https://example.com/photo.jpg').then(r => r.arrayBuffer())
+const { id: mediaId } = await client.uploadMedia({ data: imageData, contentType: 'image/jpeg', filename: 'photo.jpg' })
+await client.sendImageByMediaId({ to: '+15551234567', mediaId, caption: 'Uploaded variant' })
 ```
 
 ## Architecture Diagram (Mermaid)
@@ -414,8 +430,8 @@ Layered (early alpha structure — further modularization planned):
 | Timeout / AbortController | ✅ |
 | Hooks instrumentation | ✅ |
 | Media upload/download | ✅ (basic) |
-| Text / image / document send | ✅ |
-| Audio / video / sticker send | ✅ (media id variant) |
+| Text / image / document send | ✅ (image/document: id or https link) |
+| Audio / video / sticker send | ✅ (id or https link) |
 | Interactive messages (list / buttons) send | ✅ |
 | Reactions / location / contacts send | ✅ |
 | Reply context (context.message_id) | ✅ (all outbound helpers) |
@@ -423,12 +439,15 @@ Layered (early alpha structure — further modularization planned):
 | Error hierarchy | ✅ |
 | Webhook challenge + signature verify | ✅ |
 | Webhook payload parser | ✅ (text/image/document/status) |
+| Template messages (outbound) | ✅ (initial support) |
 | Runtime guards (initial) | ✅ (text + phone + webhook event) |
 | Rate limit error surfacing | ✅ (retryAfter + resetAt parsing) |
 | Modular messages/media extraction | ✅ |
 | Event dispatcher | ✅ (in-memory) |
 | Interactive (list / buttons) send | ✅ |
-| Template messages | ❌ (planned) |
+| Mark message read helper | ✅ |
+| Inbound media events (audio/video/sticker) | ✅ |
+| Inbound commerce order events | ✅ |
 | Examples directory | ✅ (initial send text + upload+send image) |
 | README architecture & diagram | ✅ |
 | CHANGELOG | ✅ |

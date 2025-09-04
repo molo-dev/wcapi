@@ -6,7 +6,8 @@ import { validateOutboundMessage } from './validators.js'
 
 export interface SendVideoParams {
 	to: string
-	mediaId: string
+	mediaId?: string
+	mediaLink?: string
 	caption?: string
 	replyToMessageId?: string
 }
@@ -16,11 +17,20 @@ export async function sendVideo(
 	params: SendVideoParams,
 ): Promise<unknown> {
 	assertPhoneNumber(params.to, 'to')
+	if (
+		(params.mediaId && params.mediaLink) ||
+		(!params.mediaId && !params.mediaLink)
+	) {
+		throw new Error('Exactly one of mediaId or mediaLink must be provided')
+	}
+	const video = params.mediaId
+		? { id: params.mediaId, caption: params.caption }
+		: { link: params.mediaLink!, caption: params.caption }
 	const payload: VideoMessage = {
 		messaging_product: 'whatsapp',
 		to: params.to,
 		type: 'video',
-		video: { id: params.mediaId, caption: params.caption },
+		video,
 		context: buildReplyContext(params),
 	}
 	validateOutboundMessage(payload)

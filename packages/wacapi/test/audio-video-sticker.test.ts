@@ -27,7 +27,7 @@ function mkClient(capture: { body?: any; url?: string }) {
 	return client
 }
 
-test('sendAudio via module', async () => {
+test('sendAudio via module (id)', async () => {
 	const capture: { body?: any; url?: string } = {}
 	const client = mkClient(capture)
 	await new MessagesModule(client).sendAudio({
@@ -40,7 +40,20 @@ test('sendAudio via module', async () => {
 	})
 })
 
-test('sendVideo convenience with caption and context', async () => {
+test('sendAudio via module (link)', async () => {
+	const capture: { body?: any; url?: string } = {}
+	const client = mkClient(capture)
+	await new MessagesModule(client).sendAudio({
+		to: '+15550001',
+		mediaLink: 'https://example.com/audio.mp3',
+	})
+	expect(capture.body).toMatchObject({
+		type: 'audio',
+		audio: { link: 'https://example.com/audio.mp3' },
+	})
+})
+
+test('sendVideo convenience with caption and context (id)', async () => {
 	const capture: { body?: any; url?: string } = {}
 	mkClient(capture)
 	await sendVideoMessage({
@@ -56,13 +69,40 @@ test('sendVideo convenience with caption and context', async () => {
 	})
 })
 
-test('sendSticker convenience', async () => {
+test('sendVideo convenience with caption (link)', async () => {
+	const capture: { body?: any; url?: string } = {}
+	mkClient(capture)
+	await sendVideoMessage({
+		to: '+15550002',
+		mediaLink: 'https://cdn.example.com/v.mp4',
+		caption: 'Hello',
+	})
+	expect(capture.body).toMatchObject({
+		type: 'video',
+		video: { link: 'https://cdn.example.com/v.mp4', caption: 'Hello' },
+	})
+})
+
+test('sendSticker convenience (id)', async () => {
 	const capture: { body?: any; url?: string } = {}
 	mkClient(capture)
 	await sendStickerMessage({ to: '+15550003', mediaId: 'STICK123' })
 	expect(capture.body).toMatchObject({
 		type: 'sticker',
 		sticker: { id: 'STICK123' },
+	})
+})
+
+test('sendSticker convenience (link)', async () => {
+	const capture: { body?: any; url?: string } = {}
+	mkClient(capture)
+	await sendStickerMessage({
+		to: '+15550003',
+		mediaLink: 'https://ex.com/s.webp',
+	} as any)
+	expect(capture.body).toMatchObject({
+		type: 'sticker',
+		sticker: { link: 'https://ex.com/s.webp' },
 	})
 })
 

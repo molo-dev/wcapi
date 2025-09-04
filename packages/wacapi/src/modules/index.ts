@@ -17,6 +17,7 @@ import type {
 	SendInteractiveButtonsParams,
 	SendInteractiveListParams,
 	SendLocationParams,
+	SendLocationRequestParams,
 	SendReactionParams,
 	SendStickerParams,
 	SendTemplateMessageParams,
@@ -25,6 +26,7 @@ import type {
 } from './messages/index.js'
 import { sendInteractiveButtons } from './messages/interactive/buttons.js'
 import { sendInteractiveList } from './messages/interactive/list.js'
+import { sendLocationRequest } from './messages/interactive/location-request.js'
 import { sendLocation } from './messages/location.js'
 import { sendMediaById } from './messages/media.js'
 import { sendReaction } from './messages/reaction.js'
@@ -57,6 +59,9 @@ export class MessagesModule {
 		params: SendInteractiveButtonsParams,
 	): Promise<unknown> {
 		return sendInteractiveButtons(this.client, params)
+	}
+	sendLocationRequest(params: SendLocationRequestParams): Promise<unknown> {
+		return sendLocationRequest(this.client, params)
 	}
 	sendTypingIndicator(params: SendTypingIndicatorParams): Promise<unknown> {
 		return sendTypingIndicator(this.client, params)

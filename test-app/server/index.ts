@@ -4,22 +4,34 @@ import type { NextFunction, Request, Response } from 'express'
 import express from 'express'
 import {
 	createClient,
+	markMessageRead,
 	parseWebhookPayload,
+	type SendContactsParams,
 	type SendInteractiveButtonsParams,
 	type SendInteractiveListParams,
+	type SendLocationParams,
+	type SendReactionParams,
+	type SendTemplateMessageParams,
 	type SendTypingIndicatorParams,
+	sendAudioMessage,
+	sendContactsMessage,
 	sendDocumentMessage,
 	sendImageMessage,
 	sendInteractiveListMessage,
 	sendInteractiveReplyButtonsMessage,
+	sendLocationMessage,
+	sendReactionMessage,
+	sendStickerMessage,
+	sendTemplateMessage,
 	sendTextMessage,
 	sendTypingIndicator,
+	sendVideoMessage,
 	uploadMedia,
 	type WebhookEvent,
 } from 'wacapi'
 
 const app = express()
-const port = Number(process.env.DEMO_SERVER_PORT || 9002)
+const port = Number(process.env.DEMO_SERVER_PORT || 9003)
 const host = process.env.DEMO_SERVER_HOST || '0.0.0.0'
 
 // Server-side WhatsApp credentials (DO NOT expose client-side)
@@ -203,9 +215,21 @@ app.post('/api/send/image', async (req: Request, res: Response) => {
 		return res
 			.status(503)
 			.json({ error: 'Server not configured for outbound messaging' })
-	const { to, url, caption } = req.body || {}
+	const { to, url, caption, useLink } = req.body || {}
 	if (!to || !url) return res.status(400).json({ error: 'Missing to/url' })
 	try {
+		if (useLink) {
+			const result = await sendImageMessage(
+				{ to, mediaLink: url, caption } as any,
+				client,
+			)
+			logDebug('send.image.success', {
+				id: (req as any)._reqId,
+				to,
+				link: true,
+			})
+			return res.json({ ok: true, link: url, result })
+		}
 		const { ab, contentType } = await fetchBinary(url)
 		if (!contentType.startsWith('image/'))
 			return res
@@ -236,9 +260,21 @@ app.post('/api/send/document', async (req: Request, res: Response) => {
 		return res
 			.status(503)
 			.json({ error: 'Server not configured for outbound messaging' })
-	const { to, url, caption, filename = 'document' } = req.body || {}
+	const { to, url, caption, filename = 'document', useLink } = req.body || {}
 	if (!to || !url) return res.status(400).json({ error: 'Missing to/url' })
 	try {
+		if (useLink) {
+			const result = await sendDocumentMessage(
+				{ to, mediaLink: url, caption, filename } as any,
+				client,
+			)
+			logDebug('send.document.success', {
+				id: (req as any)._reqId,
+				to,
+				link: true,
+			})
+			return res.json({ ok: true, link: url, result })
+		}
 		const { ab, contentType } = await fetchBinary(url)
 		const { id: mediaId } = await uploadMedia(
 			{ data: ab, contentType, filename },
@@ -254,6 +290,303 @@ app.post('/api/send/document', async (req: Request, res: Response) => {
 		logDebug('send.document.error', {
 			id: (req as any)._reqId,
 			to,
+			error: String(e),
+		})
+		res.status(500).json({ error: String(e) })
+	}
+})
+
+// Generic helper to validate server configured
+function ensureClient(res: Response) {
+	if (!client) {
+		res
+			.status(503)
+			.json({ error: 'Server not configured for outbound messaging' })
+		return false
+	}
+	return true
+}
+
+app.post('/api/send/audio', async (req: Request, res: Response) => {
+	if (!ensureClient(res)) return
+	const { to, url, useLink } = req.body || {}
+	if (!to || !url) return res.status(400).json({ error: 'Missing to/url' })
+	try {
+		if (useLink) {
+			const result = await sendAudioMessage(
+				{ to, mediaLink: url } as any,
+				client,
+			)
+			logDebug('send.audio.success', {
+				id: (req as any)._reqId,
+				to,
+				link: true,
+			})
+			return res.json({ ok: true, link: url, result })
+		}
+		const { ab, contentType } = await fetchBinary(url)
+		if (!contentType.startsWith('audio/'))
+			return res
+				.status(400)
+				.json({ error: `Not an audio content-type: ${contentType}` })
+		const { id: mediaId } = await uploadMedia(
+			{ data: ab, contentType, filename: 'audio' },
+			client,
+		)
+		const result = await sendAudioMessage(
+			{ to, mediaId: mediaId as any },
+			client,
+		)
+		logDebug('send.audio.success', { id: (req as any)._reqId, to, mediaId })
+		res.json({ ok: true, mediaId, result })
+	} catch (e) {
+		logDebug('send.audio.error', {
+			id: (req as any)._reqId,
+			to,
+			error: String(e),
+		})
+		res.status(500).json({ error: String(e) })
+	}
+})
+
+app.post('/api/send/video', async (req: Request, res: Response) => {
+	if (!ensureClient(res)) return
+	const { to, url, caption, useLink } = req.body || {}
+	if (!to || !url) return res.status(400).json({ error: 'Missing to/url' })
+	try {
+		if (useLink) {
+			const result = await sendVideoMessage(
+				{ to, mediaLink: url, caption } as any,
+				client,
+			)
+			logDebug('send.video.success', {
+				id: (req as any)._reqId,
+				to,
+				link: true,
+			})
+			return res.json({ ok: true, link: url, result })
+		}
+		const { ab, contentType } = await fetchBinary(url)
+		if (!contentType.startsWith('video/'))
+			return res
+				.status(400)
+				.json({ error: `Not a video content-type: ${contentType}` })
+		const { id: mediaId } = await uploadMedia(
+			{ data: ab, contentType, filename: 'video' },
+			client,
+		)
+		const result = await sendVideoMessage(
+			{ to, mediaId: mediaId as any, caption },
+			client,
+		)
+		logDebug('send.video.success', { id: (req as any)._reqId, to, mediaId })
+		res.json({ ok: true, mediaId, result })
+	} catch (e) {
+		logDebug('send.video.error', {
+			id: (req as any)._reqId,
+			to,
+			error: String(e),
+		})
+		res.status(500).json({ error: String(e) })
+	}
+})
+
+app.post('/api/send/sticker', async (req: Request, res: Response) => {
+	if (!ensureClient(res)) return
+	const { to, url, useLink } = req.body || {}
+	if (!to || !url) return res.status(400).json({ error: 'Missing to/url' })
+	try {
+		if (useLink) {
+			const result = await sendStickerMessage(
+				{ to, mediaLink: url } as any,
+				client,
+			)
+			logDebug('send.sticker.success', {
+				id: (req as any)._reqId,
+				to,
+				link: true,
+			})
+			return res.json({ ok: true, link: url, result })
+		}
+		const { ab, contentType } = await fetchBinary(url)
+		if (!contentType.includes('webp') && !contentType.startsWith('image/'))
+			return res
+				.status(400)
+				.json({
+					error: `Not a sticker image/webp content-type: ${contentType}`,
+				})
+		const { id: mediaId } = await uploadMedia(
+			{ data: ab, contentType, filename: 'sticker' },
+			client,
+		)
+		const result = await sendStickerMessage(
+			{ to, mediaId: mediaId as any },
+			client,
+		)
+		logDebug('send.sticker.success', { id: (req as any)._reqId, to, mediaId })
+		res.json({ ok: true, mediaId, result })
+	} catch (e) {
+		logDebug('send.sticker.error', {
+			id: (req as any)._reqId,
+			to,
+			error: String(e),
+		})
+		res.status(500).json({ error: String(e) })
+	}
+})
+
+app.post('/api/send/reaction', async (req: Request, res: Response) => {
+	if (!ensureClient(res)) return
+	const { to, messageId, emoji } = req.body || {}
+	if (!to || !messageId || !emoji)
+		return res.status(400).json({ error: 'Missing to/messageId/emoji' })
+	try {
+		const result = await sendReactionMessage(
+			{ to, messageId, emoji } as SendReactionParams,
+			client,
+		)
+		logDebug('send.reaction.success', { id: (req as any)._reqId, to })
+		res.json({ ok: true, result })
+	} catch (e) {
+		logDebug('send.reaction.error', {
+			id: (req as any)._reqId,
+			to,
+			error: String(e),
+		})
+		res.status(500).json({ error: String(e) })
+	}
+})
+
+app.post('/api/send/location', async (req: Request, res: Response) => {
+	if (!ensureClient(res)) return
+	const { to, latitude, longitude, name, address } = req.body || {}
+	if (
+		!to ||
+		latitude === undefined ||
+		longitude === undefined ||
+		isNaN(Number(latitude)) ||
+		isNaN(Number(longitude))
+	)
+		return res
+			.status(400)
+			.json({ error: 'Missing to/latitude/longitude (numeric)' })
+	try {
+		const result = await sendLocationMessage(
+			{
+				to,
+				latitude: Number(latitude),
+				longitude: Number(longitude),
+				name,
+				address,
+			} as SendLocationParams,
+			client,
+		)
+		logDebug('send.location.success', { id: (req as any)._reqId, to })
+		res.json({ ok: true, result })
+	} catch (e) {
+		logDebug('send.location.error', {
+			id: (req as any)._reqId,
+			to,
+			error: String(e),
+		})
+		res.status(500).json({ error: String(e) })
+	}
+})
+
+app.post('/api/send/contacts', async (req: Request, res: Response) => {
+	if (!ensureClient(res)) return
+	const { to, contacts } = req.body || {}
+	if (!to || !Array.isArray(contacts) || !contacts.length)
+		return res.status(400).json({ error: 'Missing to/contacts[]' })
+	try {
+		const result = await sendContactsMessage(
+			{ to, contacts } as SendContactsParams,
+			client,
+		)
+		logDebug('send.contacts.success', {
+			id: (req as any)._reqId,
+			to,
+			count: contacts.length,
+		})
+		res.json({ ok: true, result })
+	} catch (e) {
+		logDebug('send.contacts.error', {
+			id: (req as any)._reqId,
+			to,
+			error: String(e),
+		})
+		res.status(500).json({ error: String(e) })
+	}
+})
+
+app.post('/api/send/template', async (req: Request, res: Response) => {
+	if (!ensureClient(res)) return
+	const { to, name, language, bodyParams } = req.body || {}
+	if (!to || !name || !language)
+		return res.status(400).json({ error: 'Missing to/name/language' })
+	try {
+		const components =
+			Array.isArray(bodyParams) && bodyParams.length
+				? [
+						{
+							type: 'body',
+							parameters: bodyParams.map((p: string) => ({
+								type: 'text',
+								text: p,
+							})),
+						},
+					]
+				: undefined
+		const result = await sendTemplateMessage(
+			{ to, name, language, components } as SendTemplateMessageParams,
+			client,
+		)
+		logDebug('send.template.success', { id: (req as any)._reqId, to, name })
+		res.json({ ok: true, result })
+	} catch (e) {
+		logDebug('send.template.error', {
+			id: (req as any)._reqId,
+			to,
+			name,
+			error: String(e),
+		})
+		res.status(500).json({ error: String(e) })
+	}
+})
+
+app.post('/api/send/typing', async (req: Request, res: Response) => {
+	if (!ensureClient(res)) return
+	const { messageId, markRead } = req.body || {}
+	if (!messageId) return res.status(400).json({ error: 'Missing messageId' })
+	try {
+		const result = await sendTypingIndicator(
+			{ messageId, markRead } as SendTypingIndicatorParams,
+			client,
+		)
+		logDebug('send.typing.success', { id: (req as any)._reqId, messageId })
+		res.json({ ok: true, result })
+	} catch (e) {
+		logDebug('send.typing.error', {
+			id: (req as any)._reqId,
+			messageId,
+			error: String(e),
+		})
+		res.status(500).json({ error: String(e) })
+	}
+})
+
+app.post('/api/send/mark-read', async (req: Request, res: Response) => {
+	if (!ensureClient(res)) return
+	const { messageId } = req.body || {}
+	if (!messageId) return res.status(400).json({ error: 'Missing messageId' })
+	try {
+		const result = await markMessageRead(messageId, client)
+		logDebug('send.markread.success', { id: (req as any)._reqId, messageId })
+		res.json({ ok: true, result })
+	} catch (e) {
+		logDebug('send.markread.error', {
+			id: (req as any)._reqId,
+			messageId,
 			error: String(e),
 		})
 		res.status(500).json({ error: String(e) })
@@ -320,6 +653,25 @@ app.post(
 		}
 	},
 )
+
+app.post('/api/send/location-request', async (req: Request, res: Response) => {
+	if (!ensureClient(res)) return
+	const { to, bodyText } = req.body || {}
+	if (!to || !bodyText)
+		return res.status(400).json({ error: 'Missing to/bodyText' })
+	try {
+		const result = await client!.messages.sendLocationRequest({ to, bodyText })
+		logDebug('send.location-request.success', { id: (req as any)._reqId, to })
+		res.json({ ok: true, result })
+	} catch (e) {
+		logDebug('send.location-request.error', {
+			id: (req as any)._reqId,
+			to,
+			error: String(e),
+		})
+		res.status(500).json({ error: String(e) })
+	}
+})
 
 // Health check
 app.get('/health', (req: Request, res: Response) => {

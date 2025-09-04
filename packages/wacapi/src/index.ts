@@ -41,6 +41,7 @@ export {
 	type SendInteractiveButtonsParams,
 	type SendInteractiveListParams,
 	type SendLocationParams,
+	type SendLocationRequestParams,
 	type SendReactionParams,
 	type SendStickerParams,
 	type SendTemplateMessageParams,
@@ -101,12 +102,15 @@ import type {
 	SendInteractiveButtonsParams,
 	SendInteractiveListParams,
 	SendLocationParams,
+	SendLocationRequestParams,
 	SendReactionParams,
 	SendStickerParams,
 	SendTemplateMessageParams,
 	SendTypingIndicatorParams,
 	SendVideoParams,
 } from './modules/index.js'
+// Internal runtime validation helper (not re-exported)
+import { validateOutboundMessage } from './modules/messages/validators.js'
 
 export async function sendImageMessage(
 	params: Omit<SendMediaByIdParams, 'type' | 'filename'>,
@@ -186,6 +190,13 @@ export async function sendInteractiveReplyButtonsMessage(
 	return sendInteractiveButtonsMessage(params, client)
 }
 
+export async function sendLocationRequestMessage(
+	params: SendLocationRequestParams,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	return client.messages.sendLocationRequest(params)
+}
+
 export async function sendTypingIndicator(
 	params: SendTypingIndicatorParams,
 	client: WhatsAppClient = getDefaultClient(),
@@ -256,10 +267,7 @@ export async function sendMessage(
 	payload: import('./modules/messages/types.js').OutboundMessage,
 	client: WhatsAppClient = getDefaultClient(),
 ): Promise<unknown> {
-	// runtime validation reuse
-	const { validateOutboundMessage } = await import(
-		'./modules/messages/validators.js'
-	)
+	// runtime validation reuse (now statically imported to avoid duplicate export emission in bundler)
 	validateOutboundMessage(payload)
 	return client.postJson(
 		`/${client.phoneNumberId}/messages`,

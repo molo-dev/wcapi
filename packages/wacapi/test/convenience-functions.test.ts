@@ -3,6 +3,7 @@ import {
 	createClient,
 	sendContactsMessage,
 	sendLocationMessage,
+	sendLocationRequestMessage,
 	sendReactionMessage,
 	setDefaultClient,
 } from '../src/index.js'
@@ -64,5 +65,22 @@ test('sendContactsMessage convenience', async () => {
 	expect(capture.body).toMatchObject({
 		type: 'contacts',
 		contacts: [{ name: { formatted_name: 'Bob' } }],
+	})
+})
+
+test('sendLocationRequestMessage convenience', async () => {
+	const capture: { body?: any; url?: string } = {}
+	mkClient(capture)
+	await sendLocationRequestMessage({
+		to: '+15551230003',
+		bodyText: 'Please share your location',
+	})
+	expect(capture.body).toMatchObject({
+		type: 'interactive',
+		interactive: {
+			type: 'location_request_message',
+			body: { text: 'Please share your location' },
+			action: { name: 'send_location' },
+		},
 	})
 })

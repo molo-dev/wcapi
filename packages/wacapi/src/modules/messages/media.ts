@@ -9,23 +9,34 @@ export async function sendMediaById(
 	params: SendMediaByIdParams,
 ): Promise<unknown> {
 	assertPhoneNumber(params.to, 'to')
+	if (
+		(params.mediaId && params.mediaLink) ||
+		(!params.mediaId && !params.mediaLink)
+	) {
+		throw new Error('Exactly one of mediaId or mediaLink must be provided')
+	}
 	const base = {
 		messaging_product: 'whatsapp' as const,
 		to: params.to,
 		context: buildReplyContext(params),
 	}
+	const mediaRef = params.mediaId
+		? { id: params.mediaId, caption: params.caption }
+		: { link: params.mediaLink!, caption: params.caption }
 	const payload: ImageMessage | DocumentMessage =
 		params.type === 'image'
 			? {
 					...base,
 					type: 'image',
-					image: { id: params.mediaId, caption: params.caption },
+					image: mediaRef,
 				}
 			: {
 					...base,
 					type: 'document',
 					document: {
-						id: params.mediaId,
+						...(params.mediaId
+							? { id: params.mediaId }
+							: { link: params.mediaLink! }),
 						caption: params.caption,
 						filename: params.filename,
 					},

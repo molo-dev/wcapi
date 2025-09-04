@@ -22,32 +22,27 @@ export function validateOutboundMessage(msg: OutboundMessage): void {
 			break
 		}
 		case 'image': {
-			if (!msg.image.id) throw new ValidationError('Image id required')
+			validateIdOrLink('image', msg.image, {
+				allowCaption: true,
+			})
 			break
 		}
 		case 'document': {
-			if (!msg.document.id) throw new ValidationError('Document id required')
+			validateIdOrLink('document', msg.document, {
+				allowCaption: true, // WhatsApp docs: captions currently not supported for document media (Cloud API) but we allow and rely on server side enforcement; could tighten later.
+			})
 			break
 		}
 		case 'audio': {
-			// Only supports id reference for now
-			// (URL / uploaded handle variants can be added later)
-			// Cloud API requires either id, link; we restrict to id for stronger typing.
-			// Additional fields (voice:true) omitted for now.
-			// Future: allow base64 voice notes? Keep minimal for now.
-			// Validation: ensure id present
-			// @ts-expect-error narrowing: we know shape
-			if (!msg.audio?.id) throw new ValidationError('Audio id required')
+			validateIdOrLink('audio', msg.audio, { allowCaption: false })
 			break
 		}
 		case 'video': {
-			// @ts-expect-error
-			if (!msg.video?.id) throw new ValidationError('Video id required')
+			validateIdOrLink('video', msg.video, { allowCaption: true })
 			break
 		}
 		case 'sticker': {
-			// @ts-expect-error
-			if (!msg.sticker?.id) throw new ValidationError('Sticker id required')
+			validateIdOrLink('sticker', msg.sticker, { allowCaption: false })
 			break
 		}
 		case 'reaction': {
@@ -99,6 +94,14 @@ export function validateOutboundMessage(msg: OutboundMessage): void {
 				if (!buttons.length)
 					throw new ValidationError('At least one button required')
 				if (buttons.length > 3) throw new ValidationError('Max 3 buttons')
+			} else if (msg.interactive.type === 'location_request_message') {
+				if (
+					!msg.interactive.body?.text ||
+					typeof msg.interactive.body.text !== 'string' ||
+					msg.interactive.body.text.trim() === ''
+				) {
+					throw new ValidationError('Location request requires body text')
+				}
 			}
 			break
 		}
@@ -170,9 +173,7 @@ export function validateOutboundMessage(msg: OutboundMessage): void {
 							break
 						}
 						default:
-							throw new ValidationError(
-								`Unsupported template component type: ${(c as any).type}`,
-							)
+							throw new ValidationError('Unsupported template component type')
 					}
 				}
 			}
@@ -184,19 +185,47 @@ export function validateOutboundMessage(msg: OutboundMessage): void {
 	}
 }
 
-function validateTemplateParameters(params: any[], context: string) {
-	for (const p of params) {
-		if (!p || typeof p !== 'object')
+interface BasicTemplateComponentParam {
+	type: string
+}
+type SupportedTemplateParam =
+	| { type: 'text'; text: string }
+	| { type: 'image'; image: { id: string } }
+	| { type: 'document'; document: { id: string } }
+	| { type: 'video'; video: { id: string } }
+
+function isSupportedTemplateParam(
+	p: BasicTemplateComponentParam,
+): p is SupportedTemplateParam {
+	return (
+		p.type === 'text' ||
+		p.type === 'image' ||
+		p.type === 'document' ||
+		p.type === 'video'
+	)
+}
+
+function validateTemplateParameters(params: unknown[], context: string) {
+	for (const raw of params) {
+		if (!raw || typeof raw !== 'object') {
 			throw new ValidationError(`Invalid template parameter in ${context}`)
+		}
+		const p = raw as BasicTemplateComponentParam
+		if (!isSupportedTemplateParam(p)) {
+			throw new ValidationError('Unsupported template parameter type')
+		}
 		switch (p.type) {
-			case 'text':
-				if (typeof p.text !== 'string' || !p.text)
+			case 'text': {
+				if (typeof p.text !== 'string' || p.text.length === 0) {
 					throw new ValidationError(
 						'Template text parameter requires non-empty text',
 					)
-				if (p.text.length > 1024)
+				}
+				if (p.text.length > 1024) {
 					throw new ValidationError('Template text parameter too long')
+				}
 				break
+			}
 			case 'image':
 				if (!p.image?.id)
 					throw new ValidationError('Template image parameter requires id')
@@ -209,10 +238,43 @@ function validateTemplateParameters(params: any[], context: string) {
 				if (!p.video?.id)
 					throw new ValidationError('Template video parameter requires id')
 				break
-			default:
-				throw new ValidationError(
-					`Unsupported template parameter type: ${p.type}`,
-				)
 		}
+	}
+}
+
+// ----------------------------------
+// Helpers for media id/link validation
+// ----------------------------------
+interface MediaLike {
+	id?: string
+	link?: string
+	caption?: string
+	filename?: string
+}
+
+function validateIdOrLink(
+	label: 'image' | 'document' | 'audio' | 'video' | 'sticker',
+	media: MediaLike | undefined,
+	opts: { allowCaption: boolean },
+): void {
+	if (!media || typeof media !== 'object') {
+		throw new ValidationError(`${label} object missing`)
+	}
+	const hasId = typeof media.id === 'string' && media.id.length > 0
+	const hasLink = typeof media.link === 'string' && media.link.length > 0
+	if (hasId && hasLink) {
+		throw new ValidationError(`${label} must not include both id and link`)
+	}
+	if (!hasId && !hasLink) {
+		throw new ValidationError(`${label} requires either id or link`)
+	}
+	if (hasLink) {
+		// Basic sanity for URL (WhatsApp requires http/https)
+		if (!/^https?:\/\//i.test(media.link!)) {
+			throw new ValidationError(`${label} link must be http(s) URL`)
+		}
+	}
+	if (!opts.allowCaption && 'caption' in media && media.caption != null) {
+		throw new ValidationError(`${label} does not support caption`)
 	}
 }

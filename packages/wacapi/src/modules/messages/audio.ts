@@ -6,7 +6,9 @@ import { validateOutboundMessage } from './validators.js'
 
 export interface SendAudioParams {
 	to: string
-	mediaId: string
+	mediaId?: string
+	/** Direct https URL for audio (alternative to mediaId) */
+	mediaLink?: string
 	replyToMessageId?: string
 }
 
@@ -15,11 +17,20 @@ export async function sendAudio(
 	params: SendAudioParams,
 ): Promise<unknown> {
 	assertPhoneNumber(params.to, 'to')
+	if (
+		(params.mediaId && params.mediaLink) ||
+		(!params.mediaId && !params.mediaLink)
+	) {
+		throw new Error('Exactly one of mediaId or mediaLink must be provided')
+	}
+	const audio = params.mediaId
+		? { id: params.mediaId }
+		: { link: params.mediaLink! }
 	const payload: AudioMessage = {
 		messaging_product: 'whatsapp',
 		to: params.to,
 		type: 'audio',
-		audio: { id: params.mediaId },
+		audio,
 		context: buildReplyContext(params),
 	}
 	validateOutboundMessage(payload)

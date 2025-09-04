@@ -13,29 +13,34 @@ export interface TextMessage extends BaseOutboundMessage {
 	text: { body: string; preview_url?: boolean }
 }
 
+// Media objects can be referenced by previously uploaded media id OR by a direct https URL (link).
+// For Cloud API we restrict provider metadata for now (can be extended later if needed).
+type IdOnly = { id: string }
+type LinkOnly = { link: string }
+
 export interface ImageMessage extends BaseOutboundMessage {
 	type: 'image'
-	image: { id: string; caption?: string }
+	image: (IdOnly | LinkOnly) & { caption?: string }
 }
 
 export interface DocumentMessage extends BaseOutboundMessage {
 	type: 'document'
-	document: { id: string; caption?: string; filename?: string }
+	document: (IdOnly | LinkOnly) & { caption?: string; filename?: string }
 }
 
 export interface AudioMessage extends BaseOutboundMessage {
 	type: 'audio'
-	audio: { id: string }
+	audio: IdOnly | LinkOnly
 }
 
 export interface VideoMessage extends BaseOutboundMessage {
 	type: 'video'
-	video: { id: string; caption?: string }
+	video: (IdOnly | LinkOnly) & { caption?: string }
 }
 
 export interface StickerMessage extends BaseOutboundMessage {
 	type: 'sticker'
-	sticker: { id: string }
+	sticker: IdOnly | LinkOnly
 }
 
 export interface ReactionMessage extends BaseOutboundMessage {
@@ -99,6 +104,17 @@ export interface InteractiveButtonsMessage extends BaseOutboundMessage {
 	}
 }
 
+export interface InteractiveLocationRequestMessage extends BaseOutboundMessage {
+	type: 'interactive'
+	interactive: {
+		type: 'location_request_message'
+		body: { text: string }
+		action: {
+			name: 'send_location'
+		}
+	}
+}
+
 // ----------------------------------
 // Template Messages (Outbound)
 // ----------------------------------
@@ -150,6 +166,7 @@ export type OutboundMessage =
 	| StickerMessage
 	| InteractiveListMessage
 	| InteractiveButtonsMessage
+	| InteractiveLocationRequestMessage
 	| ReactionMessage
 	| LocationMessage
 	| ContactsMessage

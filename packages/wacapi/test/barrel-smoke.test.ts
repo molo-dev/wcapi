@@ -4,6 +4,7 @@ import {
 	downloadMedia,
 	sendDocumentMessage,
 	sendImageMessage,
+	sendLocationRequestMessage,
 	setDefaultClient,
 	uploadMedia,
 } from '../src'
@@ -43,6 +44,10 @@ test('barrel functional convenience exports callable', async () => {
 		to: '+15551230000',
 		mediaId: id,
 		filename: 'f.pdf',
+	})
+	await sendLocationRequestMessage({
+		to: '+15551230000',
+		bodyText: 'Please share your location for delivery',
 	})
 	const data = await downloadMedia(id)
 	expect(Array.isArray(Array.from(data))).toBe(true)

@@ -57,7 +57,7 @@ Configure the Meta App callback URL to `https://<ngrok-domain>/webhook`.
 Paste raw webhook JSON into the "Simulate Incoming Webhook" textarea and click "Parse & Append" to test parsing without hitting the real API.
 
 ## Notes
-- Media endpoints fetch remote URLs, upload to WhatsApp, then send by media id.
+- Media endpoints by default fetch remote URLs, upload to WhatsApp, then send by media id. Pass `{"useLink": true}` in the JSON body of `/api/send/(image|document|audio|video|sticker)` to skip upload and send directly by HTTPS link. The demo UI now exposes a per-media "Send by direct link (skip upload)" checkbox that toggles this behavior (enabled by default).
 - SSE auto-reconnects by browser behavior.
 - Some helper function parameter types still require light casting for branded IDs; planned refinement.
 

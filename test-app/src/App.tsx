@@ -10,7 +10,22 @@ declare global {
 
 interface OutboundLogEntry {
 	id: string
-	kind: 'text' | 'image' | 'document' | 'ilist' | 'ibuttons'
+	kind:
+		| 'text'
+		| 'image'
+		| 'document'
+		| 'audio'
+		| 'video'
+		| 'sticker'
+		| 'reaction'
+		| 'location'
+		| 'contacts'
+		| 'template'
+		| 'typing'
+		| 'mark-read'
+		| 'ilist'
+		| 'ibuttons'
+		| 'location-request'
 	payload: unknown
 	ts: number
 	error?: string
@@ -49,10 +64,54 @@ function App() {
 	const [imageUrl, setImageUrl] = useState(
 		'https://via.placeholder.com/400/09f/fff.png',
 	)
+	const [imageUseLink, setImageUseLink] = useState(true)
 	const [docUrl, setDocUrl] = useState(
 		'https://raw.githubusercontent.com/git/git/master/README.md',
 	)
+	const [docUseLink, setDocUseLink] = useState(true)
+	const [audioUrl, setAudioUrl] = useState(
+		'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
+	)
+	const [audioUseLink, setAudioUseLink] = useState(true)
+	const [videoUrl, setVideoUrl] = useState(
+		'https://sample-videos.com/zip/10/mp4/SampleVideo_1280x720_1mb.mp4',
+	)
+	const [videoUseLink, setVideoUseLink] = useState(true)
+	const [stickerUrl, setStickerUrl] = useState(
+		'https://via.placeholder.com/512x512.webp',
+	)
+	const [stickerUseLink, setStickerUseLink] = useState(true)
 	const [sending, setSending] = useState(false)
+
+	// Reaction state
+	const [reactionMessageId, setReactionMessageId] = useState('')
+	const [reactionEmoji, setReactionEmoji] = useState('👍')
+
+	// Location state
+	const [locationName, setLocationName] = useState('Sample Location')
+	const [locationAddress, setLocationAddress] = useState('123 Main St, City')
+	const [latitude, setLatitude] = useState('-26.2041')
+	const [longitude, setLongitude] = useState('28.0473')
+
+	// Location request state
+	const [locationRequestBodyText, setLocationRequestBodyText] = useState(
+		'Please share your location',
+	)
+
+	// Contacts state
+	const [contactsRaw, setContactsRaw] = useState(
+		'John Doe:+15551234567\nJane Smith:+15559876543',
+	)
+
+	// Template state
+	const [templateName, setTemplateName] = useState('hello_world')
+	const [templateLanguage, setTemplateLanguage] = useState('en_US')
+	const [templateParams, setTemplateParams] = useState('param1\nparam2')
+
+	// Typing & Read state
+	const [typingMessageId, setTypingMessageId] = useState('')
+	const [markReadMessageId, setMarkReadMessageId] = useState('')
+
 	// Interactive list state
 	const [ilistBody, setIListBody] = useState('Choose an option:')
 	const [ilistButtonText, setIListButtonText] = useState('Open')
@@ -119,18 +178,19 @@ function App() {
 				to,
 				url: imageUrl,
 				caption: 'Image demo',
+				useLink: imageUseLink || undefined,
 			})
 			logOutbound({ kind: 'image', payload: result })
 		} catch (e) {
 			logOutbound({
 				kind: 'image',
-				payload: { to, imageUrl },
+				payload: { to, imageUrl, imageUseLink },
 				error: String(e),
 			})
 		} finally {
 			setSending(false)
 		}
-	}, [to, imageUrl, logOutbound])
+	}, [to, imageUrl, imageUseLink, logOutbound])
 
 	const handleSendDocument = useCallback(async () => {
 		setSending(true)
@@ -140,18 +200,234 @@ function App() {
 				url: docUrl,
 				caption: 'Document demo',
 				filename: 'readme.txt',
+				useLink: docUseLink || undefined,
 			})
 			logOutbound({ kind: 'document', payload: result })
 		} catch (e) {
 			logOutbound({
 				kind: 'document',
-				payload: { to, docUrl },
+				payload: { to, docUrl, docUseLink },
 				error: String(e),
 			})
 		} finally {
 			setSending(false)
 		}
-	}, [to, docUrl, logOutbound])
+	}, [to, docUrl, docUseLink, logOutbound])
+
+	const handleSendAudio = useCallback(async () => {
+		setSending(true)
+		try {
+			const result = await postJson('/api/send/audio', {
+				to,
+				url: audioUrl,
+				useLink: audioUseLink || undefined,
+			})
+			logOutbound({ kind: 'audio', payload: result })
+		} catch (e) {
+			logOutbound({
+				kind: 'audio',
+				payload: { to, audioUrl, audioUseLink },
+				error: String(e),
+			})
+		} finally {
+			setSending(false)
+		}
+	}, [to, audioUrl, audioUseLink, logOutbound])
+
+	const handleSendVideo = useCallback(async () => {
+		setSending(true)
+		try {
+			const result = await postJson('/api/send/video', {
+				to,
+				url: videoUrl,
+				caption: 'Video demo',
+				useLink: videoUseLink || undefined,
+			})
+			logOutbound({ kind: 'video', payload: result })
+		} catch (e) {
+			logOutbound({
+				kind: 'video',
+				payload: { to, videoUrl, videoUseLink },
+				error: String(e),
+			})
+		} finally {
+			setSending(false)
+		}
+	}, [to, videoUrl, videoUseLink, logOutbound])
+
+	const handleSendSticker = useCallback(async () => {
+		setSending(true)
+		try {
+			const result = await postJson('/api/send/sticker', {
+				to,
+				url: stickerUrl,
+				useLink: stickerUseLink || undefined,
+			})
+			logOutbound({ kind: 'sticker', payload: result })
+		} catch (e) {
+			logOutbound({
+				kind: 'sticker',
+				payload: { to, stickerUrl, stickerUseLink },
+				error: String(e),
+			})
+		} finally {
+			setSending(false)
+		}
+	}, [to, stickerUrl, stickerUseLink, logOutbound])
+
+	const handleSendReaction = useCallback(async () => {
+		setSending(true)
+		try {
+			const result = await postJson('/api/send/reaction', {
+				to,
+				messageId: reactionMessageId,
+				emoji: reactionEmoji,
+			})
+			logOutbound({ kind: 'reaction', payload: result })
+		} catch (e) {
+			logOutbound({
+				kind: 'reaction',
+				payload: { to, reactionMessageId, reactionEmoji },
+				error: String(e),
+			})
+		} finally {
+			setSending(false)
+		}
+	}, [to, reactionMessageId, reactionEmoji, logOutbound])
+
+	const handleSendLocation = useCallback(async () => {
+		setSending(true)
+		try {
+			const result = await postJson('/api/send/location', {
+				to,
+				latitude: Number(latitude),
+				longitude: Number(longitude),
+				name: locationName,
+				address: locationAddress,
+			})
+			logOutbound({ kind: 'location', payload: result })
+		} catch (e) {
+			logOutbound({
+				kind: 'location',
+				payload: { to, latitude, longitude, locationName, locationAddress },
+				error: String(e),
+			})
+		} finally {
+			setSending(false)
+		}
+	}, [to, latitude, longitude, locationName, locationAddress, logOutbound])
+
+	const parseContactsLines = (text: string) =>
+		text
+			.split(/\r?\n/)
+			.map((l) => l.trim())
+			.filter(Boolean)
+			.map((line) => {
+				const [name, ...rest] = line.split(':')
+				const phone = rest.join(':').trim()
+				return {
+					name: { formatted_name: name.trim() },
+					phones: phone ? [{ phone: phone, type: 'CELL' }] : [],
+				}
+			})
+
+	const handleSendContacts = useCallback(async () => {
+		setSending(true)
+		try {
+			const contacts = parseContactsLines(contactsRaw)
+			const result = await postJson('/api/send/contacts', { to, contacts })
+			logOutbound({ kind: 'contacts', payload: result })
+		} catch (e) {
+			logOutbound({
+				kind: 'contacts',
+				payload: { to, contactsRaw },
+				error: String(e),
+			})
+		} finally {
+			setSending(false)
+		}
+	}, [to, contactsRaw, logOutbound])
+
+	const handleSendTemplate = useCallback(async () => {
+		setSending(true)
+		try {
+			const bodyParams = templateParams
+				.split(/\r?\n/)
+				.map((l) => l.trim())
+				.filter(Boolean)
+			const result = await postJson('/api/send/template', {
+				to,
+				name: templateName,
+				language: templateLanguage,
+				bodyParams: bodyParams.length ? bodyParams : undefined,
+			})
+			logOutbound({ kind: 'template', payload: result })
+		} catch (e) {
+			logOutbound({
+				kind: 'template',
+				payload: { to, templateName, templateLanguage, templateParams },
+				error: String(e),
+			})
+		} finally {
+			setSending(false)
+		}
+	}, [to, templateName, templateLanguage, templateParams, logOutbound])
+
+	const handleSendTyping = useCallback(async () => {
+		setSending(true)
+		try {
+			const result = await postJson('/api/send/typing', {
+				messageId: typingMessageId,
+				markRead: true,
+			})
+			logOutbound({ kind: 'typing', payload: result })
+		} catch (e) {
+			logOutbound({
+				kind: 'typing',
+				payload: { typingMessageId },
+				error: String(e),
+			})
+		} finally {
+			setSending(false)
+		}
+	}, [typingMessageId, logOutbound])
+
+	const handleMarkRead = useCallback(async () => {
+		setSending(true)
+		try {
+			const result = await postJson('/api/send/mark-read', {
+				messageId: markReadMessageId,
+			})
+			logOutbound({ kind: 'mark-read', payload: result })
+		} catch (e) {
+			logOutbound({
+				kind: 'mark-read',
+				payload: { markReadMessageId },
+				error: String(e),
+			})
+		} finally {
+			setSending(false)
+		}
+	}, [markReadMessageId, logOutbound])
+
+	const handleSendLocationRequest = useCallback(async () => {
+		setSending(true)
+		try {
+			const result = await postJson('/api/send/location-request', {
+				to,
+				bodyText: locationRequestBodyText,
+			})
+			logOutbound({ kind: 'location-request', payload: result })
+		} catch (e) {
+			logOutbound({
+				kind: 'location-request',
+				payload: { to, bodyText: locationRequestBodyText },
+				error: String(e),
+			})
+		} finally {
+			setSending(false)
+		}
+	}, [to, locationRequestBodyText, logOutbound])
 
 	const parseKeyValueLines = (text: string) =>
 		text
@@ -338,12 +614,20 @@ function App() {
 								value={imageUrl}
 								onChange={(e) => setImageUrl(e.target.value)}
 							/>
+							<label className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+								<input
+									type="checkbox"
+									checked={imageUseLink}
+									onChange={(e) => setImageUseLink(e.target.checked)}
+								/>
+								<span>Send by direct link (skip upload)</span>
+							</label>
 							<button
 								disabled={disabled || sending}
 								onClick={handleSendImage}
 								className="inline-flex items-center gap-2 rounded bg-brand-600 hover:bg-brand-500 disabled:opacity-40 px-4 py-2 text-sm font-medium transition-colors"
 							>
-								Upload & Send Image
+								{imageUseLink ? 'Send Image (link)' : 'Upload & Send Image'}
 							</button>
 						</section>
 						<section>
@@ -353,12 +637,240 @@ function App() {
 								value={docUrl}
 								onChange={(e) => setDocUrl(e.target.value)}
 							/>
+							<label className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+								<input
+									type="checkbox"
+									checked={docUseLink}
+									onChange={(e) => setDocUseLink(e.target.checked)}
+								/>
+								<span>Send by direct link (skip upload)</span>
+							</label>
 							<button
 								disabled={disabled || sending}
 								onClick={handleSendDocument}
 								className="inline-flex items-center gap-2 rounded bg-brand-600 hover:bg-brand-500 disabled:opacity-40 px-4 py-2 text-sm font-medium transition-colors"
 							>
-								Upload & Send Document
+								{docUseLink ? 'Send Document (link)' : 'Upload & Send Document'}
+							</button>
+						</section>
+						<section>
+							<h2 className="font-semibold mb-2">Send Audio</h2>
+							<input
+								className="w-full rounded bg-slate-800 border border-slate-700 px-3 py-2 text-sm mb-2"
+								value={audioUrl}
+								onChange={(e) => setAudioUrl(e.target.value)}
+								placeholder="Audio URL"
+							/>
+							<label className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+								<input
+									type="checkbox"
+									checked={audioUseLink}
+									onChange={(e) => setAudioUseLink(e.target.checked)}
+								/>
+								<span>Send by direct link (skip upload)</span>
+							</label>
+							<button
+								disabled={disabled || sending}
+								onClick={handleSendAudio}
+								className="inline-flex items-center gap-2 rounded bg-brand-600 hover:bg-brand-500 disabled:opacity-40 px-4 py-2 text-sm font-medium transition-colors"
+							>
+								{audioUseLink ? 'Send Audio (link)' : 'Upload & Send Audio'}
+							</button>
+						</section>
+						<section>
+							<h2 className="font-semibold mb-2">Send Video</h2>
+							<input
+								className="w-full rounded bg-slate-800 border border-slate-700 px-3 py-2 text-sm mb-2"
+								value={videoUrl}
+								onChange={(e) => setVideoUrl(e.target.value)}
+								placeholder="Video URL"
+							/>
+							<label className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+								<input
+									type="checkbox"
+									checked={videoUseLink}
+									onChange={(e) => setVideoUseLink(e.target.checked)}
+								/>
+								<span>Send by direct link (skip upload)</span>
+							</label>
+							<button
+								disabled={disabled || sending}
+								onClick={handleSendVideo}
+								className="inline-flex items-center gap-2 rounded bg-brand-600 hover:bg-brand-500 disabled:opacity-40 px-4 py-2 text-sm font-medium transition-colors"
+							>
+								{videoUseLink ? 'Send Video (link)' : 'Upload & Send Video'}
+							</button>
+						</section>
+						<section>
+							<h2 className="font-semibold mb-2">Send Sticker</h2>
+							<input
+								className="w-full rounded bg-slate-800 border border-slate-700 px-3 py-2 text-sm mb-2"
+								value={stickerUrl}
+								onChange={(e) => setStickerUrl(e.target.value)}
+								placeholder="Sticker URL (WebP format)"
+							/>
+							<label className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+								<input
+									type="checkbox"
+									checked={stickerUseLink}
+									onChange={(e) => setStickerUseLink(e.target.checked)}
+								/>
+								<span>Send by direct link (skip upload)</span>
+							</label>
+							<button
+								disabled={disabled || sending}
+								onClick={handleSendSticker}
+								className="inline-flex items-center gap-2 rounded bg-brand-600 hover:bg-brand-500 disabled:opacity-40 px-4 py-2 text-sm font-medium transition-colors"
+							>
+								{stickerUseLink
+									? 'Send Sticker (link)'
+									: 'Upload & Send Sticker'}
+							</button>
+						</section>
+						<section>
+							<h2 className="font-semibold mb-2">Send Reaction</h2>
+							<div className="grid grid-cols-2 gap-2 mb-2">
+								<input
+									className="rounded bg-slate-800 border border-slate-700 px-2 py-1 text-xs"
+									value={reactionMessageId}
+									onChange={(e) => setReactionMessageId(e.target.value)}
+									placeholder="Message ID to react to"
+								/>
+								<input
+									className="rounded bg-slate-800 border border-slate-700 px-2 py-1 text-xs"
+									value={reactionEmoji}
+									onChange={(e) => setReactionEmoji(e.target.value)}
+									placeholder="Emoji"
+								/>
+							</div>
+							<button
+								disabled={disabled || sending || !reactionMessageId}
+								onClick={handleSendReaction}
+								className="inline-flex items-center gap-2 rounded bg-brand-600 hover:bg-brand-500 disabled:opacity-40 px-4 py-2 text-sm font-medium transition-colors"
+							>
+								Send Reaction
+							</button>
+						</section>
+						<section>
+							<h2 className="font-semibold mb-2">Send Location</h2>
+							<div className="grid grid-cols-2 gap-2 mb-2">
+								<input
+									className="rounded bg-slate-800 border border-slate-700 px-2 py-1 text-xs"
+									value={latitude}
+									onChange={(e) => setLatitude(e.target.value)}
+									placeholder="Latitude"
+								/>
+								<input
+									className="rounded bg-slate-800 border border-slate-700 px-2 py-1 text-xs"
+									value={longitude}
+									onChange={(e) => setLongitude(e.target.value)}
+									placeholder="Longitude"
+								/>
+							</div>
+							<div className="grid grid-cols-2 gap-2 mb-2">
+								<input
+									className="rounded bg-slate-800 border border-slate-700 px-2 py-1 text-xs"
+									value={locationName}
+									onChange={(e) => setLocationName(e.target.value)}
+									placeholder="Location name"
+								/>
+								<input
+									className="rounded bg-slate-800 border border-slate-700 px-2 py-1 text-xs"
+									value={locationAddress}
+									onChange={(e) => setLocationAddress(e.target.value)}
+									placeholder="Address"
+								/>
+							</div>
+							<button
+								disabled={disabled || sending}
+								onClick={handleSendLocation}
+								className="inline-flex items-center gap-2 rounded bg-purple-600 hover:bg-purple-500 disabled:opacity-40 px-4 py-2 text-sm font-medium transition-colors"
+							>
+								Send Location
+							</button>
+						</section>
+						<section>
+							<h2 className="font-semibold mb-2">Send Contacts</h2>
+							<textarea
+								className="w-full h-20 rounded bg-slate-800 border border-slate-700 px-3 py-2 text-xs mb-2"
+								value={contactsRaw}
+								onChange={(e) => setContactsRaw(e.target.value)}
+								placeholder="Name:Phone (one per line)"
+							/>
+							<p className="text-[11px] text-slate-500 mb-1">
+								Format: Name:Phone (one per line)
+							</p>
+							<button
+								disabled={disabled || sending}
+								onClick={handleSendContacts}
+								className="inline-flex items-center gap-2 rounded bg-purple-600 hover:bg-purple-500 disabled:opacity-40 px-4 py-2 text-sm font-medium transition-colors"
+							>
+								Send Contacts
+							</button>
+						</section>
+						<section>
+							<h2 className="font-semibold mb-2">Send Template</h2>
+							<div className="grid grid-cols-2 gap-2 mb-2">
+								<input
+									className="rounded bg-slate-800 border border-slate-700 px-2 py-1 text-xs"
+									value={templateName}
+									onChange={(e) => setTemplateName(e.target.value)}
+									placeholder="Template name"
+								/>
+								<input
+									className="rounded bg-slate-800 border border-slate-700 px-2 py-1 text-xs"
+									value={templateLanguage}
+									onChange={(e) => setTemplateLanguage(e.target.value)}
+									placeholder="Language code (e.g., en_US)"
+								/>
+							</div>
+							<textarea
+								className="w-full h-16 rounded bg-slate-800 border border-slate-700 px-3 py-2 text-xs mb-2"
+								value={templateParams}
+								onChange={(e) => setTemplateParams(e.target.value)}
+								placeholder="Parameters (one per line)"
+							/>
+							<p className="text-[11px] text-slate-500 mb-1">
+								Parameters for template variables (one per line)
+							</p>
+							<button
+								disabled={disabled || sending}
+								onClick={handleSendTemplate}
+								className="inline-flex items-center gap-2 rounded bg-green-600 hover:bg-green-500 disabled:opacity-40 px-4 py-2 text-sm font-medium transition-colors"
+							>
+								Send Template
+							</button>
+						</section>
+						<section>
+							<h2 className="font-semibold mb-2">Typing Indicator</h2>
+							<input
+								className="w-full rounded bg-slate-800 border border-slate-700 px-2 py-1 text-xs mb-2"
+								value={typingMessageId}
+								onChange={(e) => setTypingMessageId(e.target.value)}
+								placeholder="Message ID to mark as typing"
+							/>
+							<button
+								disabled={sending || !typingMessageId}
+								onClick={handleSendTyping}
+								className="inline-flex items-center gap-2 rounded bg-yellow-600 hover:bg-yellow-500 disabled:opacity-40 px-4 py-2 text-sm font-medium transition-colors"
+							>
+								Send Typing & Mark Read
+							</button>
+						</section>
+						<section>
+							<h2 className="font-semibold mb-2">Mark as Read</h2>
+							<input
+								className="w-full rounded bg-slate-800 border border-slate-700 px-2 py-1 text-xs mb-2"
+								value={markReadMessageId}
+								onChange={(e) => setMarkReadMessageId(e.target.value)}
+								placeholder="Message ID to mark as read"
+							/>
+							<button
+								disabled={sending || !markReadMessageId}
+								onClick={handleMarkRead}
+								className="inline-flex items-center gap-2 rounded bg-yellow-600 hover:bg-yellow-500 disabled:opacity-40 px-4 py-2 text-sm font-medium transition-colors"
+							>
+								Mark as Read
 							</button>
 						</section>
 						<section>
@@ -455,6 +967,29 @@ function App() {
 							</button>
 						</section>
 						<section>
+							<h2 className="font-semibold mb-2">Request Location</h2>
+							<input
+								className="w-full rounded bg-slate-800 border border-slate-700 px-2 py-1 text-xs mb-2"
+								value={locationRequestBodyText}
+								onChange={(e) => setLocationRequestBodyText(e.target.value)}
+								placeholder="Body text (e.g., 'Please share your location')"
+							/>
+							{!to && (
+								<p className="text-[10px] text-amber-500 mb-1">
+									Enter a recipient to enable.
+								</p>
+							)}
+							<button
+								disabled={
+									disabled || sending || !to || !locationRequestBodyText.trim()
+								}
+								onClick={handleSendLocationRequest}
+								className="inline-flex items-center gap-2 rounded bg-purple-600 hover:bg-purple-500 disabled:opacity-40 px-4 py-2 text-xs font-medium transition-colors"
+							>
+								Request Location
+							</button>
+						</section>
+						<section>
 							<h2 className="font-semibold mb-2">Simulate Incoming Webhook</h2>
 							<textarea
 								placeholder="Paste raw webhook JSON here"
@@ -478,8 +1013,9 @@ function App() {
 								</button>
 							</div>
 							<p className="text-xs text-slate-500 mt-2">
-								Supports interactive, location, reaction, contacts, status,
-								text, image, document events.
+								Supports all message types: text, image, document, audio, video,
+								sticker, interactive (buttons/lists), location, reaction,
+								contacts, template, status events.
 							</p>
 						</section>
 					</div>

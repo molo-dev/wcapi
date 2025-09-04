@@ -34,18 +34,14 @@ const GRAPH_BASE = 'https://graph.facebook.com'
 import { ValidationError } from '../errors/index.js'
 import { MediaModule, MessagesModule } from '../modules/index.js'
 import { executeRequest } from './http/request.js'
-import type {
-	RequestHooksContext,
-	RequestLifecycleHooks,
-	RetryPolicy,
-} from './types-internal.js'
+import type { RequestLifecycleHooks, RetryPolicy } from './types-internal.js'
 
+// Re-export types (including RequestHooksContext) for public API surface
 export type {
 	RequestHooksContext,
 	RequestLifecycleHooks,
 	RetryPolicy,
 } from './types-internal.js'
-
 //////////////////////////
 // Types
 //////////////////////////
@@ -87,6 +83,8 @@ export interface SendTextParams {
 export interface SendMediaByIdParams {
 	to: string
 	mediaId: string
+	/** Optional: send by direct URL instead of previously uploaded media id. Exactly one of mediaId or mediaLink must be provided. */
+	mediaLink?: string
 	caption?: string
 	filename?: string // for documents
 	type: 'image' | 'document'

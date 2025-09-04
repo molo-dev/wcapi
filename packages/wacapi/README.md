@@ -2,7 +2,7 @@
 
 TypeScript WhatsApp Business Cloud API client. Battery‑included essentials:
 
-- Send text, image, document, audio, video, sticker messages (media by ID)
+- Send text, image, document, audio, video, sticker messages (media by ID or HTTPS link)
 - Upload & download media (binary safe)
 - Automatic retries with exponential backoff + jitter (429, 5xx, transient network)
 - Timeout & AbortController support
@@ -39,8 +39,12 @@ setDefaultClient(client)
 
 await sendTextMessage({ to: '+15551234567', body: 'Hello from wacapi!' })
 await sendAudioMessage({ to: '+15551234567', mediaId: 'AUD123' })
+// or directly by link (no upload step)
+await sendAudioMessage({ to: '+15551234567', mediaLink: 'https://cdn.example.com/audio.mp3' })
 await sendVideoMessage({ to: '+15551234567', mediaId: 'VID123', caption: 'Clip' })
+await sendVideoMessage({ to: '+15551234567', mediaLink: 'https://cdn.example.com/clip.mp4', caption: 'Clip' })
 await sendStickerMessage({ to: '+15551234567', mediaId: 'STK123' })
+await sendStickerMessage({ to: '+15551234567', mediaLink: 'https://cdn.example.com/sticker.webp' })
 // reply context
 await sendTextMessage({ to: '+15551234567', body: 'Replying', replyToMessageId: 'wamid.INBOUND123' })
 // mark an inbound message read
@@ -131,7 +135,7 @@ validateOutboundTextPayload({ to: '+1...', body: '...' })
 
 | Feature | Status |
 |---------|--------|
-| Send text / image / document / audio / video / sticker | ✅ |
+| Send text / image / document / audio / video / sticker | ✅ (id or https link for media) |
 | Media upload / download | ✅ |
 | Retries + backoff (429, 5xx, network) | ✅ |
 | Timeout / abort | ✅ |
@@ -147,6 +151,7 @@ validateOutboundTextPayload({ to: '+1...', body: '...' })
 | Template messages (outbound) | ✅ initial |
 | Additional inbound media (audio/video/sticker) | ✅ |
 | Commerce order messages inbound | ✅ |
+| Mark message read helper | ✅ |
 
 ## Minimal API Surface (selected)
 

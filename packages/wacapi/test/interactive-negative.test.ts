@@ -53,3 +53,25 @@ test('interactive buttons rejects > 3 buttons', async () => {
 		}),
 	).rejects.toHaveProperty('code', 'VALIDATION')
 })
+
+test('location request requires bodyText', async () => {
+	const client = mkClient()
+	const messages = new MessagesModule(client)
+	await expect(
+		messages.sendLocationRequest({
+			to: '+15551234567',
+			bodyText: '',
+		}),
+	).rejects.toHaveProperty('code', 'VALIDATION')
+})
+
+test('location request requires valid recipient', async () => {
+	const client = mkClient()
+	const messages = new MessagesModule(client)
+	await expect(
+		messages.sendLocationRequest({
+			to: '',
+			bodyText: 'Please share your location',
+		}),
+	).rejects.toHaveProperty('code', 'VALIDATION')
+})
