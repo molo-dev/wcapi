@@ -36,9 +36,16 @@ export {
 export {
 	MediaModule,
 	MessagesModule,
+	type SendAudioParams,
+	type SendContactsParams,
 	type SendInteractiveButtonsParams,
 	type SendInteractiveListParams,
+	type SendLocationParams,
+	type SendReactionParams,
+	type SendStickerParams,
+	type SendTemplateMessageParams,
 	type SendTypingIndicatorParams,
+	type SendVideoParams,
 } from './modules/index.js'
 export {
 	assertPhoneNumber,
@@ -60,11 +67,15 @@ export {
 export {
 	assertValidWebhookSignature,
 	computeWebhookSignature,
+	type MessageAudioEvent,
 	type MessageContactsEvent,
 	type MessageInteractiveButtonReplyEvent,
 	type MessageInteractiveListReplyEvent,
 	type MessageLocationEvent,
+	type MessageOrderEvent,
 	type MessageReactionEvent,
+	type MessageStickerEvent,
+	type MessageVideoEvent,
 	parseWebhookPayload,
 	verifyWebhookChallenge,
 	verifyWebhookSignature,
@@ -85,9 +96,16 @@ import {
 	type WhatsAppClient,
 } from './core/client.js'
 import type {
+	SendAudioParams,
+	SendContactsParams,
 	SendInteractiveButtonsParams,
 	SendInteractiveListParams,
+	SendLocationParams,
+	SendReactionParams,
+	SendStickerParams,
+	SendTemplateMessageParams,
 	SendTypingIndicatorParams,
+	SendVideoParams,
 } from './modules/index.js'
 
 export async function sendImageMessage(
@@ -173,4 +191,78 @@ export async function sendTypingIndicator(
 	client: WhatsAppClient = getDefaultClient(),
 ): Promise<unknown> {
 	return client.sendTypingIndicator(params)
+}
+
+export async function sendReactionMessage(
+	params: SendReactionParams,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	return client.messages.sendReaction(params)
+}
+
+export async function sendLocationMessage(
+	params: SendLocationParams,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	return client.messages.sendLocation(params)
+}
+
+export async function sendContactsMessage(
+	params: SendContactsParams,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	return client.messages.sendContacts(params)
+}
+
+export async function sendAudioMessage(
+	params: SendAudioParams,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	return client.messages.sendAudio(params)
+}
+
+export async function sendVideoMessage(
+	params: SendVideoParams,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	return client.messages.sendVideo(params)
+}
+
+export async function sendStickerMessage(
+	params: SendStickerParams,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	return client.messages.sendSticker(params)
+}
+
+export async function sendTemplateMessage(
+	params: SendTemplateMessageParams,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	return client.messages.sendTemplateMessage(params)
+}
+
+export async function markMessageRead(
+	messageId: string,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	return client.messages.markMessageRead(messageId)
+}
+
+// Low-level escape hatch allowing full typed payload (validated) submission.
+// Accepts any OutboundMessage shape (including context) and posts it directly.
+// Users should prefer specific helpers; this exists for forward compatibility.
+export async function sendMessage(
+	payload: import('./modules/messages/types.js').OutboundMessage,
+	client: WhatsAppClient = getDefaultClient(),
+): Promise<unknown> {
+	// runtime validation reuse
+	const { validateOutboundMessage } = await import(
+		'./modules/messages/validators.js'
+	)
+	validateOutboundMessage(payload)
+	return client.postJson(
+		`/${client.phoneNumberId}/messages`,
+		payload as unknown as Record<string, unknown>,
+	)
 }

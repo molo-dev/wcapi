@@ -73,7 +73,22 @@ CommonJS project (no `"type": "module"`):
 ESM / TypeScript (recommended):
 
 ```ts
-import { createClient, sendTextMessage, verifyWebhookSignature } from 'wacapi'
+import {
+  createClient,
+  sendTextMessage,
+  sendImageMessage,
+  sendDocumentMessage,
+  sendAudioMessage,
+  sendVideoMessage,
+  sendStickerMessage,
+  sendReactionMessage,
+  sendLocationMessage,
+  sendContactsMessage,
+  sendInteractiveListMessage,
+  sendInteractiveButtonsMessage,
+  sendMessage, // generic escape hatch
+  verifyWebhookSignature,
+} from 'wacapi'
 ```
 
 CommonJS:
@@ -131,16 +146,29 @@ Works on:
 ### Quick End‑to‑End Example
 
 ```ts
-import { createClient, sendTextMessage } from 'wacapi'
+import { createClient, sendTextMessage, sendAudioMessage, sendMessage } from 'wacapi'
 
 const client = createClient({
   accessToken: process.env.WHATSAPP_TOKEN!,
   phoneNumberId: process.env.WHATSAPP_PHONE_ID!,
 })
 
-await sendTextMessage({
+// simple text
+await sendTextMessage({ to: '+15551234567', body: 'Hello again' })
+
+// audio by previously uploaded media id
+await sendAudioMessage({ to: '+15551234567', mediaId: 'MEDIA_AUDIO_ID' })
+
+// reply context (responding to an inbound message)
+await sendTextMessage({ to: '+15551234567', body: 'Replying here', replyToMessageId: 'wamid.INBOUND123' })
+
+// generic escape hatch (any supported outbound payload shape)
+await sendMessage({
+  messaging_product: 'whatsapp',
   to: '+15551234567',
-  body: 'Hello again',
+  type: 'video',
+  video: { id: 'MEDIA_VIDEO_ID', caption: 'Check this out' },
+  context: { message_id: 'wamid.INBOUND123' },
 })
 ```
 
@@ -386,7 +414,12 @@ Layered (early alpha structure — further modularization planned):
 | Timeout / AbortController | ✅ |
 | Hooks instrumentation | ✅ |
 | Media upload/download | ✅ (basic) |
-| Text / image / document send | ✅ (via MessagesModule) |
+| Text / image / document send | ✅ |
+| Audio / video / sticker send | ✅ (media id variant) |
+| Interactive messages (list / buttons) send | ✅ |
+| Reactions / location / contacts send | ✅ |
+| Reply context (context.message_id) | ✅ (all outbound helpers) |
+| Generic sendMessage escape hatch | ✅ |
 | Error hierarchy | ✅ |
 | Webhook challenge + signature verify | ✅ |
 | Webhook payload parser | ✅ (text/image/document/status) |
@@ -394,7 +427,8 @@ Layered (early alpha structure — further modularization planned):
 | Rate limit error surfacing | ✅ (retryAfter + resetAt parsing) |
 | Modular messages/media extraction | ✅ |
 | Event dispatcher | ✅ (in-memory) |
-| Expanded message types (templates, interactive) | ❌ (planned) |
+| Interactive (list / buttons) send | ✅ |
+| Template messages | ❌ (planned) |
 | Examples directory | ✅ (initial send text + upload+send image) |
 | README architecture & diagram | ✅ |
 | CHANGELOG | ✅ |

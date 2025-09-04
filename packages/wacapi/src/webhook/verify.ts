@@ -161,6 +161,29 @@ export interface MessageDocumentEvent extends BaseWebhookEvent {
 	caption?: string
 }
 
+export interface MessageAudioEvent extends BaseWebhookEvent {
+	type: 'message:audio'
+	messageId: string
+	from: string
+	mediaId: string
+}
+
+export interface MessageVideoEvent extends BaseWebhookEvent {
+	type: 'message:video'
+	messageId: string
+	from: string
+	mediaId: string
+	caption?: string
+}
+
+export interface MessageStickerEvent extends BaseWebhookEvent {
+	type: 'message:sticker'
+	messageId: string
+	from: string
+	mediaId: string
+	animated?: boolean
+}
+
 export interface MessageLocationEvent extends BaseWebhookEvent {
 	type: 'message:location'
 	messageId: string
@@ -204,6 +227,14 @@ export interface MessageContactsEvent extends BaseWebhookEvent {
 	contacts: unknown[] // keep raw; user can refine
 }
 
+export interface MessageOrderEvent extends BaseWebhookEvent {
+	type: 'message:order'
+	messageId: string
+	from: string
+	catalogId?: string
+	productItems?: unknown[]
+}
+
 export interface StatusEvent extends BaseWebhookEvent {
 	type: 'status'
 	messageId: string
@@ -220,11 +251,15 @@ export type WebhookEvent =
 	| MessageTextEvent
 	| MessageImageEvent
 	| MessageDocumentEvent
+	| MessageAudioEvent
+	| MessageVideoEvent
+	| MessageStickerEvent
 	| MessageLocationEvent
 	| MessageInteractiveListReplyEvent
 	| MessageInteractiveButtonReplyEvent
 	| MessageReactionEvent
 	| MessageContactsEvent
+	| MessageOrderEvent
 	| StatusEvent
 	| UnknownEvent
 
@@ -322,6 +357,47 @@ export function parseWebhookPayload(payload: unknown): WebhookEvent[] {
 							events.push({ ...base, type: 'unknown' })
 						}
 						break
+					case 'audio':
+						if (m.audio?.id) {
+							events.push({
+								...base,
+								type: 'message:audio',
+								messageId: id,
+								from,
+								mediaId: m.audio.id,
+							})
+						} else {
+							events.push({ ...base, type: 'unknown' })
+						}
+						break
+					case 'video':
+						if (m.video?.id) {
+							events.push({
+								...base,
+								type: 'message:video',
+								messageId: id,
+								from,
+								mediaId: m.video.id,
+								caption: m.video.caption,
+							})
+						} else {
+							events.push({ ...base, type: 'unknown' })
+						}
+						break
+					case 'sticker':
+						if (m.sticker?.id) {
+							events.push({
+								...base,
+								type: 'message:sticker',
+								messageId: id,
+								from,
+								mediaId: m.sticker.id,
+								animated: m.sticker.animated,
+							})
+						} else {
+							events.push({ ...base, type: 'unknown' })
+						}
+						break
 					case 'location':
 						if (
 							m.location &&
@@ -408,6 +484,20 @@ export function parseWebhookPayload(payload: unknown): WebhookEvent[] {
 								messageId: id,
 								from,
 								contacts: m.contacts,
+							})
+						} else {
+							events.push({ ...base, type: 'unknown' })
+						}
+						break
+					case 'order':
+						if (m.order) {
+							events.push({
+								...base,
+								type: 'message:order',
+								messageId: id,
+								from,
+								catalogId: m.order.catalog_id,
+								productItems: m.order.product_items,
 							})
 						} else {
 							events.push({ ...base, type: 'unknown' })

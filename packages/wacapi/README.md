@@ -2,7 +2,7 @@
 
 TypeScript WhatsApp Business Cloud API client. Battery‑included essentials:
 
-- Send text, image, and document messages (media by ID)
+- Send text, image, document, audio, video, sticker messages (media by ID)
 - Upload & download media (binary safe)
 - Automatic retries with exponential backoff + jitter (429, 5xx, transient network)
 - Timeout & AbortController support
@@ -28,7 +28,7 @@ bun add wacapi
 ## Quick Start
 
 ```ts
-import { createClient, sendTextMessage, setDefaultClient } from 'wacapi'
+import { createClient, sendTextMessage, sendAudioMessage, sendVideoMessage, sendStickerMessage, setDefaultClient } from 'wacapi'
 
 const client = createClient({
   accessToken: process.env.WHATSAPP_TOKEN!,
@@ -37,10 +37,14 @@ const client = createClient({
 })
 setDefaultClient(client)
 
-await sendTextMessage({
-  to: '+15551234567',
-  body: 'Hello from wacapi!',
-})
+await sendTextMessage({ to: '+15551234567', body: 'Hello from wacapi!' })
+await sendAudioMessage({ to: '+15551234567', mediaId: 'AUD123' })
+await sendVideoMessage({ to: '+15551234567', mediaId: 'VID123', caption: 'Clip' })
+await sendStickerMessage({ to: '+15551234567', mediaId: 'STK123' })
+// reply context
+await sendTextMessage({ to: '+15551234567', body: 'Replying', replyToMessageId: 'wamid.INBOUND123' })
+// mark an inbound message read
+await markMessageRead('wamid.INBOUND123')
 ```
 
 ## Direct Client Usage
@@ -127,7 +131,7 @@ validateOutboundTextPayload({ to: '+1...', body: '...' })
 
 | Feature | Status |
 |---------|--------|
-| Send text / image / document | ✅ |
+| Send text / image / document / audio / video / sticker | ✅ |
 | Media upload / download | ✅ |
 | Retries + backoff (429, 5xx, network) | ✅ |
 | Timeout / abort | ✅ |
@@ -137,8 +141,12 @@ validateOutboundTextPayload({ to: '+1...', body: '...' })
 | Inbound event dispatcher | ✅ |
 | Diagnostics helper (path error) | ✅ |
 | Interactive outbound (list + reply buttons) | ✅ |
+| Reactions / location / contacts outbound | ✅ |
+| Reply context (replyToMessageId -> context.message_id) | ✅ |
 | Additional inbound events (location, interactive replies, reaction, contacts) | ✅ |
-| Template messages | 🚧 planned |
+| Template messages (outbound) | ✅ initial |
+| Additional inbound media (audio/video/sticker) | ✅ |
+| Commerce order messages inbound | ✅ |
 
 ## Minimal API Surface (selected)
 
